@@ -788,6 +788,7 @@
 (defnc entries-list-view
   [{:keys [entries on-edit on-delete]}]
   (let [[selected-keys set-selected-keys] (hooks/use-state #{})
+        [filters-expanded? set-filters-expanded!] (hooks/use-state false)
         clean-entries (core/sort-entries-descending entries)
         all-k (mapv name (core/blended-keys clean-entries))
         filtered-entries (core/filter-entries-by-keys
@@ -798,25 +799,39 @@
      (when (seq all-k)
        (d/div
         {:class "entry-filter-bar"}
-        (d/span {:class "entry-filter-label"} "Filter by key:")
-        (d/div
-         {:class "chip-row"}
+        (d/button
+         {:type "button"
+          :class "entry-filter-toggle"
+          :aria-expanded (boolean filters-expanded?)
+          :on-click (fn [] (set-filters-expanded! (not filters-expanded?)))}
          (d/span
-          {:class (str "chip" (when (empty? selected-keys) " active"))
-           :on-click (fn [] (set-selected-keys #{}))}
-          "All")
-         (for [k all-k]
-           (let [k-str (core/to-kebab-case k)
-                 active? (contains? selected-keys k-str)]
-             (d/span
-              {:key (str "filter-key-" k)
-               :class (str "chip" (when active? " active"))
-               :on-click (fn []
-                           (set-selected-keys
-                            (if active?
-                              (disj selected-keys k-str)
-                              (conj selected-keys k-str))))}
-              k-str))))))
+          {:class "entry-filter-title"}
+          (d/span {:class "entry-filter-chevron"}
+                  (if filters-expanded?
+                    chevron-down-symbol
+                    chevron-right-symbol))
+          (d/span {:class "entry-filter-label"} "Filter by key"))
+         (when (seq selected-keys)
+           (d/span {:class "badge"} (str (count selected-keys)))))
+        (when filters-expanded?
+          (d/div
+           {:class "chip-row"}
+           (d/span
+            {:class (str "chip" (when (empty? selected-keys) " active"))
+             :on-click (fn [] (set-selected-keys #{}))}
+            "All")
+           (for [k all-k]
+             (let [k-str (core/to-kebab-case k)
+                   active? (contains? selected-keys k-str)]
+               (d/span
+                {:key (str "filter-key-" k)
+                 :class (str "chip" (when active? " active"))
+                 :on-click (fn []
+                             (set-selected-keys
+                              (if active?
+                                (disj selected-keys k-str)
+                                (conj selected-keys k-str))))}
+                k-str)))))))
      (if (empty? clean-entries)
        (d/p {:class "entries-empty-notice"}
             (str "No journal entries recorded yet. "

@@ -203,31 +203,46 @@
                     :data {:mileage 50}}]
           view (render ($ ui/entries-list-view {:entries entries}))]
       (try
-        (let [all-chip (.getByText screen "All")
-              pills-chip (.getByText screen "pills")
-              food-chip (.getByText screen "food")]
-          (is (.contains (.-classList all-chip) "active"))
-          (is (some? (.getByText screen "Entry with pills")))
-          (is (some? (.getByText screen "Entry with food")))
-          (is (some? (.getByText screen "Entry with mileage")))
-          ;; Filter by pills
-          (.click fire-event pills-chip)
-          (is (not (.contains (.-classList all-chip) "active")))
-          (is (.contains (.-classList pills-chip) "active"))
-          (is (some? (.getByText screen "Entry with pills")))
-          (is (nil? (.queryByText screen "Entry with food")))
-          (is (nil? (.queryByText screen "Entry with mileage")))
-          ;; Multi-select: toggle food as well (OR)
-          (.click fire-event food-chip)
-          (is (.contains (.-classList food-chip) "active"))
-          (is (some? (.getByText screen "Entry with pills")))
-          (is (some? (.getByText screen "Entry with food")))
-          (is (nil? (.queryByText screen "Entry with mileage")))
-          ;; Reset by clicking "All"
-          (.click fire-event all-chip)
-          (is (.contains (.-classList all-chip) "active"))
-          (is (not (.contains (.-classList pills-chip) "active")))
-          (is (some? (.getByText screen "Entry with mileage"))))
+        (let [toggle-btn (.getByRole screen "button"
+                                     #js {:name #"Filter by key"})]
+          (is (= "false" (.getAttribute toggle-btn "aria-expanded")))
+          (is (nil? (.queryByText screen "All")))
+          (is (nil? (.queryByText screen "pills")))
+          (.click fire-event toggle-btn)
+          (is (= "true" (.getAttribute toggle-btn "aria-expanded")))
+          (let [all-chip (.getByText screen "All")
+                pills-chip (.getByText screen "pills")
+                food-chip (.getByText screen "food")]
+            (is (.contains (.-classList all-chip) "active"))
+            (is (some? (.getByText screen "Entry with pills")))
+            (is (some? (.getByText screen "Entry with food")))
+            (is (some? (.getByText screen "Entry with mileage")))
+            ;; Filter by pills
+            (.click fire-event pills-chip)
+            (is (not (.contains (.-classList all-chip) "active")))
+            (is (.contains (.-classList pills-chip) "active"))
+            (is (some? (.getByText screen "Entry with pills")))
+            (is (nil? (.queryByText screen "Entry with food")))
+            (is (nil? (.queryByText screen "Entry with mileage")))
+            ;; Multi-select: toggle food as well (OR)
+            (.click fire-event food-chip)
+            (is (.contains (.-classList food-chip) "active"))
+            (is (some? (.getByText screen "Entry with pills")))
+            (is (some? (.getByText screen "Entry with food")))
+            (is (nil? (.queryByText screen "Entry with mileage")))
+            ;; Reset by clicking "All"
+            (.click fire-event all-chip)
+            (is (.contains (.-classList all-chip) "active"))
+            (is (not (.contains (.-classList pills-chip) "active")))
+            (is (some? (.getByText screen "Entry with mileage")))
+            ;; Collapse while a filter is active
+            (.click fire-event pills-chip)
+            (.click fire-event toggle-btn)
+            (is (= "false" (.getAttribute toggle-btn "aria-expanded")))
+            (is (nil? (.queryByText screen "pills")))
+            (is (some? (.getByText screen "1")))
+            (is (some? (.getByText screen "Entry with pills")))
+            (is (nil? (.queryByText screen "Entry with food")))))
         (finally
           ((js/goog.object.get view "unmount"))))))
 
@@ -235,6 +250,7 @@
     (let [rtl (js/require "@testing-library/react")
           render (.-render rtl)
           screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
           entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
                     :data {:calories 200}}
                    {:id "2" :timestamp "2026-09-02T10:00:00Z"
@@ -243,13 +259,16 @@
                     :data {:food "oatmeal" :pills "aspirin"}}]
           view (render ($ ui/entries-list-view {:entries entries}))]
       (try
-        (let [container (.-container view)
-              chips (array-seq
-                     (.querySelectorAll
-                      container
-                      ".entry-filter-bar .chip"))
-              chip-texts (mapv (fn [c] (.-textContent c)) chips)]
-          (is (= ["All" "food" "calories" "pills"] chip-texts)))
+        (let [toggle-btn (.getByRole screen "button"
+                                     #js {:name #"Filter by key"})]
+          (.click fire-event toggle-btn)
+          (let [container (.-container view)
+                chips (array-seq
+                       (.querySelectorAll
+                        container
+                        ".entry-filter-bar .chip"))
+                chip-texts (mapv (fn [c] (.-textContent c)) chips)]
+            (is (= ["All" "food" "calories" "pills"] chip-texts))))
         (finally
           ((js/goog.object.get view "unmount"))))))
 

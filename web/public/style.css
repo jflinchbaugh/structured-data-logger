@@ -312,6 +312,37 @@ input:focus, select:focus, textarea:focus {
   border-bottom: 1px solid var(--border);
 }
 
+.entry-filter-toggle {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text);
+  text-align: left;
+}
+
+.entry-filter-toggle:hover {
+  background: var(--subtle-hover-bg);
+}
+
+.entry-filter-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.entry-filter-chevron {
+  color: var(--muted);
+  font-size: 0.85rem;
+  width: 1em;
+  display: inline-block;
+}
+
 .entry-filter-label {
   font-size: 0.8rem;
   color: var(--muted);
