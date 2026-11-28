@@ -847,4 +847,14 @@
           (is (some? link))
           (is (= "./" (.getAttribute link "href"))))
         (finally
-          ((js/goog.object.get view "unmount")))))))
+          ((js/goog.object.get view "unmount"))))))
+
+(deftest hash-route-no-anchor-scroll-test
+  (testing "tab panels do not use DOM ids matching hash routes"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          view (render ($ ui/app-root))]
+      (try
+        (is (nil? (.querySelector (.-container view) "#entries")))
+        (finally
+          ((js/goog.object.get view "unmount"))))))))

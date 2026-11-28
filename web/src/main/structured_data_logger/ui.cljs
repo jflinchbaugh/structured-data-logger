@@ -803,7 +803,7 @@
                           clean-entries
                           selected-keys)]
     (d/div
-     {:id "entries" :class "card"}
+     {:class "card"}
      (when (seq all-k)
        (d/div
         {:class "entry-filter-bar"}
@@ -868,7 +868,7 @@
              id (js/setInterval (fn [] (set-now-ts (get-now))) interval-ms)]
          (fn [] (js/clearInterval id)))))
     (d/div
-     {:id "keys" :class "card"}
+     {:class "card"}
      (if (empty? groups)
        (d/p {:class "entries-empty-notice"}
             "No keyed journal entries recorded yet.")
@@ -1256,7 +1256,7 @@
 
          :new
          (d/div
-          {:id "new"}
+          {}
           ($ entry-form
              {:initial-entry editing-entry
               :initial-key initial-new-key
@@ -1277,12 +1277,12 @@
 
          :dashboard
          (d/div
-          {:id "dashboard"}
+          {}
           ($ dashboard-view {:entries entries}))
 
          :settings
          (d/div
-          {:id "settings"}
+          {}
           ($ settings-view
              {:config config
               :pending-ops pending-ops
