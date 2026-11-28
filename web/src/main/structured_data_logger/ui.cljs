@@ -734,7 +734,7 @@
         (set! (.-hash (.-location js/window)) h)))))
 
 (defnc entry-list-item
-  [{:keys [entry on-edit on-delete]}]
+  [{:keys [entry on-edit on-delete elapsed-label]}]
   (let [[confirming-delete? set-confirming-delete!] (hooks/use-state false)
         delete-btn-ref (hooks/use-ref nil)]
     (hooks/use-effect
@@ -751,7 +751,11 @@
      {:class "entry-list-item"}
      (d/div
       {:class "entry-header"}
-      (d/span (core/format-local-datetime (:timestamp entry)))
+      (d/span {:class "entry-meta"}
+              (d/span (core/format-local-datetime (:timestamp entry)))
+              (when elapsed-label
+                (d/span {:class "entry-elapsed"}
+                        (str elapsed-label " since previous"))))
       (d/div
        (d/a
         {:class "btn btn-secondary btn-small btn-space-right"
@@ -856,12 +860,23 @@
             (when expanded?
               (d/div
                {:class "key-group-entries"}
-               (for [entry group-entries]
-                 ($ entry-list-item
-                    {:key (str key "-" (:id entry))
-                     :entry entry
-                     :on-edit on-edit
-                     :on-delete on-delete})))))))))))
+               (for [[entry prev-entry]
+                     (map vector
+                          group-entries
+                          (concat (rest group-entries) [nil]))]
+                 (let [elapsed
+                       (when prev-entry
+                         (when-let [secs (core/elapsed-seconds-between
+                                          (:timestamp prev-entry)
+                                          (:timestamp entry))]
+                           (core/format-elapsed-duration secs)))]
+                   ($ entry-list-item
+                      {:key (str key "-" (:id entry))
+                       :entry entry
+                       :elapsed-label elapsed
+                       :on-edit on-edit
+                       :on-delete on-delete}))))))))))
+  ))
 
 (defnc app-root []
   (let [[active-tab set-active-tab] (hooks/use-state current-window-tab)

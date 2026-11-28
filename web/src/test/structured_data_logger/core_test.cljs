@@ -431,3 +431,28 @@
     (is (= :light (sut/resolve-theme :light true)))
     (is (= :dark (sut/resolve-theme :auto true)))
     (is (= :light (sut/resolve-theme :auto false)))))
+
+(deftest elapsed-duration-test
+  (testing "elapsed-seconds-between computes non-negative seconds"
+    (is (= 3600
+           (sut/elapsed-seconds-between "2026-09-01T10:00:00Z"
+                                        "2026-09-01T11:00:00Z")))
+    (is (= 0
+           (sut/elapsed-seconds-between "2026-09-01T10:00:00Z"
+                                        "2026-09-01T10:00:00Z")))
+    (is (nil?
+         (sut/elapsed-seconds-between "2026-09-01T11:00:00Z"
+                                      "2026-09-01T10:00:00Z")))
+    (is (nil? (sut/elapsed-seconds-between nil "2026-09-01T10:00:00Z")))
+    (is (nil? (sut/elapsed-seconds-between "bad" "2026-09-01T10:00:00Z"))))
+
+  (testing "format-elapsed-duration formats top 1-2 units"
+    (is (= "0s" (sut/format-elapsed-duration 0)))
+    (is (= "45s" (sut/format-elapsed-duration 45)))
+    (is (= "2m" (sut/format-elapsed-duration 120)))
+    (is (= "2m 5s" (sut/format-elapsed-duration 125)))
+    (is (= "1h" (sut/format-elapsed-duration 3600)))
+    (is (= "1h 30m" (sut/format-elapsed-duration 5400)))
+    (is (= "1d" (sut/format-elapsed-duration 86400)))
+    (is (= "1d 1h" (sut/format-elapsed-duration 90000)))
+    (is (= "2d" (sut/format-elapsed-duration 172800)))))

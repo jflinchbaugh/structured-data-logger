@@ -562,3 +562,38 @@
     (if (= t :auto)
       (if prefers-dark? :dark :light)
       t)))
+
+(defn elapsed-seconds-between
+  "Returns non-negative seconds between older-ts and newer-ts, or nil."
+  [older-ts newer-ts]
+  (try
+    (when (and (string? older-ts) (not (str/blank? older-ts))
+               (string? newer-ts) (not (str/blank? newer-ts)))
+      (let [t1 (t/instant older-ts)
+            t2 (t/instant newer-ts)
+            secs (t/seconds (t/between t1 t2))]
+        (when (and (number? secs) (not (neg? secs)))
+          secs)))
+    (catch :default _ nil)))
+
+(defn format-elapsed-duration
+  "Formats a non-negative duration in seconds into 1-2 compact units."
+  [total-seconds]
+  (let [s (max 0 (int total-seconds))
+        days (quot s 86400)
+        rem-d (rem s 86400)
+        hours (quot rem-d 3600)
+        rem-h (rem rem-d 3600)
+        mins (quot rem-h 60)
+        secs (rem rem-h 60)]
+    (cond
+      (pos? days) (if (pos? hours)
+                    (str days "d " hours "h")
+                    (str days "d"))
+      (pos? hours) (if (pos? mins)
+                     (str hours "h " mins "m")
+                     (str hours "h"))
+      (pos? mins) (if (pos? secs)
+                    (str mins "m " secs "s")
+                    (str mins "m"))
+      :else (str secs "s"))))

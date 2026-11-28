@@ -200,10 +200,11 @@ clients receive them on their next sync, `POST` `"put"` operations to
 }
 ```
 
-Example `curl` command:
+Example `curl` command (passing HTTP Basic Auth credentials with
+`-u <email>:<password>`):
 
 ```bash
-curl -s -u your@email.com:yourpassword -X POST \
+curl -s --basic -u your@email.com:yourpassword -X POST \
   -H 'Content-Type: application/json' \
   -d '{"since-tx-id":0,
        "operations":[{"client-tx-id":"a1b2c3d4-unique-tx-id",

@@ -568,7 +568,8 @@
                 older (.getByText screen "Older food entry")]
             (is (some? newer))
             (is (some? older))
-            (is (= 4 (.compareDocumentPosition newer older))))
+            (is (= 4 (.compareDocumentPosition newer older)))
+            (is (= 1 (count (.getAllByText screen "2d since previous")))))
 
           (.click fire-event food-btn)
           (is (nil? (.queryByText screen "Newer food entry")))
