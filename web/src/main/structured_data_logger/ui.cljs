@@ -338,12 +338,17 @@
                               new-key-val
                               set-new-key-val
                               navigator-obj
+                              auto-focus-val?
                               on-add]}]
   (let [blended-k (core/blended-keys all-entries)
         val-input-ref (hooks/use-ref nil)
         focus-val-input (fn []
                           (when (.-current val-input-ref)
                             (.focus (.-current val-input-ref))))
+        _ (hooks/use-effect
+           [auto-focus-val?]
+           (when auto-focus-val?
+             (focus-val-input)))
         [locating? set-locating?] (hooks/use-state false)
         handle-get-gps
         (fn []
@@ -556,6 +561,9 @@
          :set-new-key-name set-new-key-name
          :new-key-val new-key-val
          :set-new-key-val set-new-key-val
+         :auto-focus-val? (boolean
+                           (and initial-key
+                                (not (str/blank? initial-key))))
          :on-add handle-add-pair})
 
      (when error-msg

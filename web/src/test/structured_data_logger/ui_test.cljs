@@ -693,7 +693,7 @@
         (finally
           ((js/goog.object.get view "unmount"))))))
 
-  (testing "entry-form prepopulates new-key-name when initial-key is given"
+  (testing "entry-form prepopulates new-key-name and focuses value when initial-key is given"
     (let [rtl (js/require "@testing-library/react")
           render (.-render rtl)
           screen (.-screen rtl)
@@ -704,8 +704,26 @@
                            :on-cancel (fn [])}))]
       (try
         (let [key-input (.getByPlaceholderText
-                         screen "Key name (e.g. pills, mileage)")]
-          (is (= "food" (.-value key-input))))
+                         screen "Key name (e.g. pills, mileage)")
+              val-input (.getByPlaceholderText
+                         screen "Value (numeric, text)")]
+          (is (= "food" (.-value key-input)))
+          (is (= val-input (.-activeElement js/document))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "entry-form does not focus value when initial-key is nil"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ ui/entry-form
+                          {:all-entries []
+                           :on-save (fn [_])
+                           :on-cancel (fn [])}))]
+      (try
+        (let [val-input (.getByPlaceholderText
+                         screen "Value (numeric, text)")]
+          (is (not= val-input (.-activeElement js/document))))
         (finally
           ((js/goog.object.get view "unmount"))))))
 
