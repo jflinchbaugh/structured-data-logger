@@ -834,3 +834,17 @@
           (.removeAttribute (.-documentElement js/document) "data-theme")
           (when (exists? js/localStorage)
             (.clear js/localStorage)))))))
+
+(deftest app-header-link-test
+  (testing "page/title header links to the app root"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ ui/app-root))]
+      (try
+        (let [title-el (.getByText screen "Structured Data Journal")
+              link (.closest title-el "a")]
+          (is (some? link))
+          (is (= "./" (.getAttribute link "href"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))))

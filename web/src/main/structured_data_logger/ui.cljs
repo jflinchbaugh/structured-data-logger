@@ -1176,11 +1176,12 @@
        {:class "app-container"}
        (d/header
         {:class "app-header"}
-        (d/div {:class "app-brand"}
-               (d/img {:src "icon-192.png"
-                       :alt "Structured Data Journal Icon"
-                       :class "app-logo"})
-               (d/h1 {:class "app-title"} "Structured Data Journal"))
+        (d/a {:class "app-brand"
+              :href "./"}
+             (d/img {:src "icon-192.png"
+                     :alt "Structured Data Journal Icon"
+                     :class "app-logo"})
+             (d/h1 {:class "app-title"} "Structured Data Journal"))
         (let [theme-label (case theme
                             :light "Theme: Light (switch to dark)"
                             :dark "Theme: Dark (switch to auto)"
