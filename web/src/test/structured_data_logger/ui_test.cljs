@@ -3,6 +3,7 @@
             [helix.core :refer [$]]
             ["jsdom" :refer [JSDOM]]
             [structured-data-logger.core :as core]
+            [structured-data-logger.localstorage :as ls]
             [structured-data-logger.ui :as ui]))
 
 (defonce ^:private _init-jsdom
@@ -614,6 +615,72 @@
                  ((js/goog.object.get view "unmount"))
                  (done))))
            60))))))
+
+(deftest entries-by-key-add-button-test
+  (testing "renders + button to the left of each key and triggers callback"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          added-key (atom nil)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "Meal"
+                    :data {:food "oatmeal"}}]
+          view (render ($ ui/entries-by-key-view
+                          {:entries entries
+                           :on-add-for-key (fn [k] (reset! added-key k))}))]
+      (try
+        (let [add-btn (.getByRole screen "button"
+                                  #js {:name "New entry with food"})
+              key-el (.getByText screen "food")]
+          (is (= "+" (.-textContent add-btn)))
+          (is (= 4 (.compareDocumentPosition add-btn key-el)))
+          (.click fire-event add-btn)
+          (is (= "food" @added-key))
+          (is (nil? (.queryByText screen "Meal"))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "entry-form prepopulates new-key-name when initial-key is given"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ ui/entry-form
+                          {:initial-key "food"
+                           :all-entries []
+                           :on-save (fn [_])
+                           :on-cancel (fn [])}))]
+      (try
+        (let [key-input (.getByPlaceholderText
+                         screen "Key name (e.g. pills, mileage)")]
+          (is (= "food" (.-value key-input))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "clicking + on Keys view jumps to New view with key prepopulated"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          view (render ($ ui/app-root))]
+      (try
+        (.click fire-event (.getByText screen "+ New"))
+        (let [key-input (.getByPlaceholderText
+                         screen "Key name (e.g. pills, mileage)")]
+          (.change fire-event key-input #js {:target #js {:value "food"}}))
+        (.click fire-event (.getByText screen "Save Entry"))
+        (.click fire-event (.getByText screen "Keys"))
+        (.click fire-event (.getByRole screen "button"
+                                       #js {:name "New entry with food"}))
+        (is (some? (.getByText screen "New Journal Entry")))
+        (let [key-input (.getByPlaceholderText
+                         screen "Key name (e.g. pills, mileage)")]
+          (is (= "food" (.-value key-input))))
+        (finally
+          ((js/goog.object.get view "unmount"))
+          (when (exists? js/window)
+            (set! (.-hash (.-location js/window)) "")))))))
 
 (deftest theme-toggle-test
   (testing "apply-theme! sets data-theme on documentElement"

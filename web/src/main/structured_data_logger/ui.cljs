@@ -438,7 +438,8 @@
                        (str v)))))))))))
 
 
-(defnc entry-form [{:keys [on-save on-cancel initial-entry all-entries]}]
+(defnc entry-form
+  [{:keys [on-save on-cancel initial-entry initial-key all-entries]}]
   (let [[timestamp set-timestamp]
         (hooks/use-state
          (core/to-local-datetime-input (:timestamp initial-entry)))
@@ -448,7 +449,7 @@
         (hooks/use-state
          (vec (for [[k v] (:data initial-entry)]
                 {:key (name k) :val (str v)})))
-        [new-key-name set-new-key-name] (hooks/use-state "")
+        [new-key-name set-new-key-name] (hooks/use-state (or initial-key ""))
         [new-key-val set-new-key-val] (hooks/use-state "")
         [error-msg set-error-msg] (hooks/use-state nil)
         all-k (core/all-known-keys all-entries)
@@ -828,7 +829,7 @@
                :on-delete on-delete})))))))
 
 (defnc entries-by-key-view
-  [{:keys [entries on-edit on-delete now-fn tick-ms]}]
+  [{:keys [entries on-edit on-delete on-add-for-key now-fn tick-ms]}]
   (let [[expanded-keys set-expanded-keys] (hooks/use-state #{})
         get-now (or now-fn core/now-iso-str)
         [now-ts set-now-ts] (hooks/use-state (fn [] (get-now)))
@@ -849,23 +850,32 @@
          (let [expanded? (contains? expanded-keys key)]
            (d/div
             {:key key :class "key-group"}
-            (d/button
-             {:type "button"
-              :class "key-group-header"
-              :aria-expanded (boolean expanded?)
-              :on-click (fn []
-                          (set-expanded-keys
-                           (if expanded?
-                             (disj expanded-keys key)
-                             (conj expanded-keys key))))}
-             (d/span
-              {:class "key-group-title"}
-              (d/span {:class "key-group-chevron"}
-                      (if expanded?
-                        chevron-down-symbol
-                        chevron-right-symbol))
-              (d/span {:class "key-group-name"} key))
-             (d/span {:class "badge"} (str (count group-entries))))
+            (d/div
+             {:class "key-group-header-row"}
+             (d/button
+              {:type "button"
+               :class "btn btn-secondary btn-small key-group-add-btn"
+               :aria-label (str "New entry with " key)
+               :title (str "New entry with " key)
+               :on-click (fn [] (when on-add-for-key (on-add-for-key key)))}
+              "+")
+             (d/button
+              {:type "button"
+               :class "key-group-header"
+               :aria-expanded (boolean expanded?)
+               :on-click (fn []
+                           (set-expanded-keys
+                            (if expanded?
+                              (disj expanded-keys key)
+                              (conj expanded-keys key))))}
+              (d/span
+               {:class "key-group-title"}
+               (d/span {:class "key-group-chevron"}
+                       (if expanded?
+                         chevron-down-symbol
+                         chevron-right-symbol))
+               (d/span {:class "key-group-name"} key))
+              (d/span {:class "badge"} (str (count group-entries)))))
             (when expanded?
               (d/div
                {:class "key-group-entries"}
@@ -911,6 +921,7 @@
         [last-tx-id set-last-tx-id]
         (hooks/use-state (or (ls/get-item :last-tx-id) 0))
         [editing-entry set-editing-entry] (hooks/use-state nil)
+        [initial-new-key set-initial-new-key] (hooks/use-state nil)
         [config set-config]
         (hooks/use-state (or (ls/get-item :sync-config)
                              {:user-id ""
@@ -1103,7 +1114,8 @@
                        (let [t (current-window-tab)]
                          (set-active-tab t)
                          (when (not= t :new)
-                           (set-editing-entry nil))))]
+                           (set-editing-entry nil)
+                           (set-initial-new-key nil))))]
          (when (exists? js/window)
            (.addEventListener js/window "hashchange" on-hash)
            (when (str/blank? (.-hash (.-location js/window)))
@@ -1169,6 +1181,7 @@
               :href "#new"
               :on-click (fn []
                           (set-editing-entry nil)
+                          (set-initial-new-key nil)
                           (navigate-to! :new))}
              "+ New")
         (d/a {:class (str "tab-btn"
@@ -1188,6 +1201,7 @@
             {:entries entries
              :on-edit (fn [entry]
                         (set-editing-entry entry)
+                        (set-initial-new-key nil)
                         (navigate-to! :new))
              :on-delete delete-entry!})
 
@@ -1196,7 +1210,12 @@
             {:entries entries
              :on-edit (fn [entry]
                         (set-editing-entry entry)
+                        (set-initial-new-key nil)
                         (navigate-to! :new))
+             :on-add-for-key (fn [k]
+                               (set-editing-entry nil)
+                               (set-initial-new-key k)
+                               (navigate-to! :new))
              :on-delete delete-entry!})
 
          :new
@@ -1204,8 +1223,11 @@
           {:id "new"}
           ($ entry-form
              {:initial-entry editing-entry
+              :initial-key initial-new-key
               :all-entries entries
-              :on-cancel #(navigate-to! :entries)
+              :on-cancel (fn []
+                           (set-initial-new-key nil)
+                           (navigate-to! :entries))
               :on-save
               (fn [entry]
                 (let [put-op (core/create-put-op entry)
@@ -1213,6 +1235,7 @@
                       updated-ops (conj pending-ops put-op)]
                   (save-local! updated-entries updated-ops)
                   (set-editing-entry nil)
+                  (set-initial-new-key nil)
                   (navigate-to! :entries)
                   (js/setTimeout do-sync! 50)))}))
 

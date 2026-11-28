@@ -554,8 +554,23 @@ input:focus, select:focus, textarea:focus {
   border-bottom: none;
 }
 
+.key-group-header-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.key-group-add-btn {
+  padding: 4px 10px;
+  min-height: 32px;
+  font-size: 1rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
 .key-group-header {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
