@@ -519,3 +519,59 @@
           (is (.contains (.-classList chip-last) "chip-scale-5")))
         (finally
           ((js/goog.object.get view "unmount")))))))
+
+(deftest entries-by-key-view-rtl-test
+  (testing "shows empty notice when no keyed entries exist"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ ui/entries-by-key-view
+                          {:entries [{:id "1"
+                                      :timestamp "2026-09-01T10:00:00Z"
+                                      :description "No data"
+                                      :data {}}]
+                           :on-edit (fn [_])
+                           :on-delete (fn [_])}))]
+      (try
+        (is (some? (.getByText screen
+                               "No keyed journal entries recorded yet.")))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "groups entries by key, expands/collapses, ordered date desc"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "Older food entry"
+                    :data {:food "oatmeal" :mood "good"}}
+                   {:id "2"
+                    :timestamp "2026-09-03T10:00:00Z"
+                    :description "Newer food entry"
+                    :data {:food "salad"}}]
+          view (render ($ ui/entries-by-key-view
+                          {:entries entries
+                           :on-edit (fn [_])
+                           :on-delete (fn [_])}))]
+      (try
+        (is (some? (.getByText screen "food")))
+        (is (some? (.getByText screen "mood")))
+        (is (some? (.getByText screen "2")))
+        (is (nil? (.queryByText screen "Newer food entry")))
+        (is (nil? (.queryByText screen "Older food entry")))
+
+        (let [food-btn (.closest (.getByText screen "food") "button")]
+          (.click fire-event food-btn)
+          (let [newer (.getByText screen "Newer food entry")
+                older (.getByText screen "Older food entry")]
+            (is (some? newer))
+            (is (some? older))
+            (is (= 4 (.compareDocumentPosition newer older))))
+
+          (.click fire-event food-btn)
+          (is (nil? (.queryByText screen "Newer food entry")))
+          (is (nil? (.queryByText screen "Older food entry"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))))

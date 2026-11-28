@@ -60,6 +60,8 @@
 
 (def close-symbol "\u2715")
 (def gps-symbol "\u2316")
+(def chevron-right-symbol "\u25B8")
+(def chevron-down-symbol "\u25BE")
 
 (defn get-browser-geolocation
   "Retrieves current GPS coordinates as formatted 'lat, lon' string using
@@ -800,6 +802,46 @@
                :on-edit on-edit
                :on-delete on-delete})))))))
 
+(defnc entries-by-key-view
+  [{:keys [entries on-edit on-delete]}]
+  (let [[expanded-keys set-expanded-keys] (hooks/use-state #{})
+        groups (core/group-entries-by-key entries)]
+    (d/div
+     {:id "keys" :class "card"}
+     (if (empty? groups)
+       (d/p {:class "entries-empty-notice"}
+            "No keyed journal entries recorded yet.")
+       (for [{:keys [key] group-entries :entries} groups]
+         (let [expanded? (contains? expanded-keys key)]
+           (d/div
+            {:key key :class "key-group"}
+            (d/button
+             {:type "button"
+              :class "key-group-header"
+              :aria-expanded (boolean expanded?)
+              :on-click (fn []
+                          (set-expanded-keys
+                           (if expanded?
+                             (disj expanded-keys key)
+                             (conj expanded-keys key))))}
+             (d/span
+              {:class "key-group-title"}
+              (d/span {:class "key-group-chevron"}
+                      (if expanded?
+                        chevron-down-symbol
+                        chevron-right-symbol))
+              (d/span {:class "key-group-name"} key))
+             (d/span {:class "badge"} (str (count group-entries))))
+            (when expanded?
+              (d/div
+               {:class "key-group-entries"}
+               (for [entry group-entries]
+                 ($ entry-list-item
+                    {:key (str key "-" (:id entry))
+                     :entry entry
+                     :on-edit on-edit
+                     :on-delete on-delete})))))))))))
+
 (defnc app-root []
   (let [[active-tab set-active-tab] (hooks/use-state current-window-tab)
         [entries set-entries]
@@ -1032,6 +1074,11 @@
               :on-click #(navigate-to! :entries)}
              (str "Entries (" (count entries) ")"))
         (d/a {:class (str "tab-btn"
+                          (when (= active-tab :keys) " active"))
+              :href "#keys"
+              :on-click (fn [] (navigate-to! :keys))}
+             "Keys")
+        (d/a {:class (str "tab-btn"
                           (when (= active-tab :new) " active"))
               :href "#new"
               :on-click (fn []
@@ -1052,6 +1099,14 @@
        (case active-tab
          :entries
          ($ entries-list-view
+            {:entries entries
+             :on-edit (fn [entry]
+                        (set-editing-entry entry)
+                        (navigate-to! :new))
+             :on-delete delete-entry!})
+
+         :keys
+         ($ entries-by-key-view
             {:entries entries
              :on-edit (fn [entry]
                         (set-editing-entry entry)

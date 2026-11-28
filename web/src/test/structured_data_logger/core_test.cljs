@@ -328,6 +328,9 @@
     (is (= :dashboard (sut/hash->tab "#dashboard")))
     (is (= :settings (sut/hash->tab "#settings")))
     (is (= :entries (sut/hash->tab "entries")))
+    (is (= :keys (sut/hash->tab "keys")))
+    (is (= :keys (sut/hash->tab "#keys")))
+    (is (= "#keys" (sut/tab->hash :keys)))
     (is (= :new (sut/hash->tab "new")))
     (is (= :dashboard (sut/hash->tab "dashboard")))
     (is (= :settings (sut/hash->tab "settings")))
@@ -373,3 +376,35 @@
                 "query=37.774900,-122.419400")
            (sut/make-map-link 37.7749 -122.4194)))
     (is (nil? (sut/make-map-link nil nil)))))
+
+(deftest group-entries-by-key-test
+  (testing "returns empty vector for nil or empty entries"
+    (is (= [] (sut/group-entries-by-key nil)))
+    (is (= [] (sut/group-entries-by-key []))))
+
+  (testing "omits entries without data or with empty data"
+    (let [entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
+                    :description "No data"}
+                   {:id "2" :timestamp "2026-09-02T10:00:00Z"
+                    :description "Empty data" :data {}}]]
+      (is (= [] (sut/group-entries-by-key entries)))))
+
+  (testing "groups by normalized key, sorted by key, entries desc"
+    (let [entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
+                    :description "Old food"
+                    :data {:food "oatmeal" :mood "good"}}
+                   {:id "2" :timestamp "2026-09-03T10:00:00Z"
+                    :description "New food"
+                    :data {:food "salad"}}
+                   {:id "3" :timestamp "2026-09-02T10:00:00Z"
+                    :description "Mid food & pills"
+                    :data {:Food "soup" :pills "aspirin"}}
+                   {:id "4" :timestamp "2026-09-04T10:00:00Z"
+                    :description "No keys"
+                    :data {}}]
+          grouped (sut/group-entries-by-key entries)]
+      (is (= ["food" "mood" "pills"] (mapv :key grouped)))
+      (is (= ["2" "3" "1"]
+             (mapv :id (:entries (first grouped)))))
+      (is (= ["1"] (mapv :id (:entries (second grouped)))))
+      (is (= ["3"] (mapv :id (:entries (nth grouped 2))))))))

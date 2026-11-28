@@ -512,6 +512,53 @@ input:focus, select:focus, textarea:focus {
   margin-right: 6px;
 }
 
+.key-group {
+  border-bottom: 1px solid var(--border);
+}
+
+.key-group:last-child {
+  border-bottom: none;
+}
+
+.key-group-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 4px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+}
+
+.key-group-header:hover {
+  background: #f8fafc;
+}
+
+.key-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.key-group-chevron {
+  color: var(--muted);
+  font-size: 0.9rem;
+  width: 1em;
+  display: inline-block;
+}
+
+.key-group-entries {
+  padding-left: 16px;
+  border-left: 2px solid var(--border);
+  margin: 0 0 12px 6px;
+}
+
 @media (max-width: 480px) {
   .app-container {
     padding: 10px;
@@ -522,6 +569,7 @@ input:focus, select:focus, textarea:focus {
   }
 
   .nav-tabs {
+    flex-wrap: wrap;
     gap: 4px;
     margin-bottom: 12px;
   }

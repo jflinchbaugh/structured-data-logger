@@ -439,6 +439,27 @@
        reverse
        vec))
 
+(defn group-entries-by-key
+  "Groups valid entries by normalized key name, sorted alphabetically by key,
+   with each group's entries ordered by timestamp descending."
+  [entries]
+  (let [sorted (sort-entries-descending entries)
+        grouped (reduce
+                 (fn [acc entry]
+                   (let [ks (->> (keys (:data entry))
+                                 (map (fn [k] (to-kebab-case (name k))))
+                                 (remove str/blank?)
+                                 distinct)]
+                     (reduce (fn [m k-str]
+                               (update m k-str (fnil conj []) entry))
+                             acc
+                             ks)))
+                 {}
+                 sorted)]
+    (->> (sort-by first grouped)
+         (mapv (fn [[k-str es]]
+                 {:key k-str :entries es})))))
+
 (defn apply-transactions
   "Applies an ordered collection of transactions to an entries vector,
    and ensures the result is sorted chronologically by timestamp."
@@ -501,6 +522,7 @@
   "Converts a tab keyword to a URL hash string."
   [tab]
   (case tab
+    :keys "#keys"
     :new "#new"
     :dashboard "#dashboard"
     :settings "#settings"
@@ -511,6 +533,7 @@
   [h]
   (let [clean (some-> h str (str/replace #"^#" "") str/trim str/lower-case)]
     (case clean
+      "keys" :keys
       "new" :new
       "dashboard" :dashboard
       "settings" :settings
