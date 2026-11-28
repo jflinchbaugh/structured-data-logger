@@ -119,6 +119,16 @@
                            :on-edit #(reset! edited %)
                            :on-delete #(reset! deleted %)}))]
       (try
+        (let [container (.-container view)
+              item (.querySelector container ".entry-list-item")
+              content (.querySelector item ".entry-content")
+              actions (.querySelector item ".entry-actions")
+              edit-btn (.getByText screen "Edit")
+              delete-btn (.getByText screen "Delete")]
+          (is (some? content))
+          (is (some? actions))
+          (is (.contains actions edit-btn))
+          (is (.contains actions delete-btn)))
         (is (some? (.getByText screen "Morning run")))
         (is (some? (.getByText screen "miles: 3.5")))
         (is (some? (.getByText screen "fasting")))

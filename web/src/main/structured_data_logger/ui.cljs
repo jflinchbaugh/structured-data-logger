@@ -751,35 +751,38 @@
     (d/div
      {:class "entry-list-item"}
      (d/div
-      {:class "entry-header"}
-      (d/span {:class "entry-meta"}
-              (d/span (core/format-local-datetime (:timestamp entry)))
-              (when elapsed-label
-                (d/span {:class "entry-elapsed"}
-                        (str elapsed-label " since previous"))))
+      {:class "entry-content"}
       (d/div
-       (d/a
-        {:class "btn btn-secondary btn-small btn-space-right"
-         :href "#new"
-         :on-click #(when on-edit (on-edit entry))}
-        "Edit")
-       (d/button
-        {:ref delete-btn-ref
-         :class "btn btn-danger btn-small"
-         :on-click (fn []
-                     (if confirming-delete?
-                       (do
-                         (set-confirming-delete! false)
-                         (when on-delete (on-delete entry)))
-                       (set-confirming-delete! true)))}
-        (if confirming-delete? "Really?" "Delete"))))
-     (d/div {:class "entry-desc"} (:description entry))
-     (when (seq (:data entry))
-       (d/div
-        {:class "entry-kv-list"}
-        (for [[k v] (:data entry)]
-          (d/span {:key (str k) :class "badge"}
-                  ($ format-kv-component {:k k :v v}))))))))
+       {:class "entry-header"}
+       (d/span {:class "entry-meta"}
+               (d/span (core/format-local-datetime (:timestamp entry)))
+               (when elapsed-label
+                 (d/span {:class "entry-elapsed"}
+                         (str elapsed-label " since previous")))))
+      (d/div {:class "entry-desc"} (:description entry))
+      (when (seq (:data entry))
+        (d/div
+         {:class "entry-kv-list"}
+         (for [[k v] (:data entry)]
+           (d/span {:key (str k) :class "badge"}
+                   ($ format-kv-component {:k k :v v}))))))
+     (d/div
+      {:class "entry-actions"}
+      (d/a
+       {:class "btn btn-secondary btn-small"
+        :href "#new"
+        :on-click #(when on-edit (on-edit entry))}
+       "Edit")
+      (d/button
+       {:ref delete-btn-ref
+        :class "btn btn-danger btn-small"
+        :on-click (fn []
+                    (if confirming-delete?
+                      (do
+                        (set-confirming-delete! false)
+                        (when on-delete (on-delete entry)))
+                      (set-confirming-delete! true)))}
+       (if confirming-delete? "Really?" "Delete"))))))
 
 
 (defnc entries-list-view
