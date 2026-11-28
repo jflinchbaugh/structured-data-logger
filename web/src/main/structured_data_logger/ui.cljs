@@ -855,8 +855,17 @@
                :on-delete on-delete})))))))
 
 (defnc entries-by-key-view
-  [{:keys [entries on-edit on-delete on-add-for-key now-fn tick-ms]}]
-  (let [[expanded-keys set-expanded-keys] (hooks/use-state #{})
+  [{:keys [entries
+           initial-expanded-key
+           on-edit
+           on-delete
+           on-add-for-key
+           now-fn
+           tick-ms]}]
+  (let [[expanded-keys set-expanded-keys]
+        (hooks/use-state (if initial-expanded-key
+                           #{initial-expanded-key}
+                           #{}))
         get-now (or now-fn core/now-iso-str)
         [now-ts set-now-ts] (hooks/use-state (fn [] (get-now)))
         groups (core/group-entries-by-key entries)]
@@ -957,6 +966,8 @@
         (hooks/use-state (or (ls/get-item :last-tx-id) 0))
         [editing-entry set-editing-entry] (hooks/use-state nil)
         [initial-new-key set-initial-new-key] (hooks/use-state nil)
+        [expanded-key-on-return set-expanded-key-on-return]
+        (hooks/use-state nil)
         [config set-config]
         (hooks/use-state (or (ls/get-item :sync-config)
                              {:user-id ""
@@ -1210,7 +1221,9 @@
         (d/a {:class (str "tab-btn"
                           (when (= active-tab :keys) " active"))
               :href "#keys"
-              :on-click (fn [] (navigate-to! :keys))}
+              :on-click (fn []
+                          (set-expanded-key-on-return nil)
+                          (navigate-to! :keys))}
              "Keys")
         (d/a {:class (str "tab-btn"
                           (when (= active-tab :new) " active"))
@@ -1244,12 +1257,14 @@
          :keys
          ($ entries-by-key-view
             {:entries entries
+             :initial-expanded-key expanded-key-on-return
              :on-edit (fn [entry]
                         (set-editing-entry entry)
                         (set-initial-new-key nil)
                         (navigate-to! :new))
              :on-add-for-key (fn [k]
                                (set-editing-entry nil)
+                               (set-expanded-key-on-return nil)
                                (set-initial-new-key k)
                                (navigate-to! :new))
              :on-delete delete-entry!})
@@ -1262,17 +1277,31 @@
               :initial-key initial-new-key
               :all-entries entries
               :on-cancel (fn []
-                           (set-initial-new-key nil)
-                           (navigate-to! :entries))
+                           (let [return-key initial-new-key]
+                             (set-initial-new-key nil)
+                             (if return-key
+                               (do
+                                 (set-expanded-key-on-return return-key)
+                                 (navigate-to! :keys))
+                               (do
+                                 (set-expanded-key-on-return nil)
+                                 (navigate-to! :entries)))))
               :on-save
               (fn [entry]
-                (let [put-op (core/create-put-op entry)
+                (let [return-key initial-new-key
+                      put-op (core/create-put-op entry)
                       updated-entries (core/apply-transaction entries put-op)
                       updated-ops (conj pending-ops put-op)]
                   (save-local! updated-entries updated-ops)
                   (set-editing-entry nil)
                   (set-initial-new-key nil)
-                  (navigate-to! :entries)
+                  (if return-key
+                    (do
+                      (set-expanded-key-on-return return-key)
+                      (navigate-to! :keys))
+                    (do
+                      (set-expanded-key-on-return nil)
+                      (navigate-to! :entries)))
                   (js/setTimeout do-sync! 50)))}))
 
          :dashboard

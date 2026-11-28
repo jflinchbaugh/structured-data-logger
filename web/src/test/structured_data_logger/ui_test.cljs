@@ -749,7 +749,62 @@
         (finally
           ((js/goog.object.get view "unmount"))
           (when (exists? js/window)
-            (set! (.-hash (.-location js/window)) "")))))))
+            (set! (.-hash (.-location js/window)) ""))))))
+
+  (testing "entries-by-key-view expands initial-expanded-key on mount"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "Oatmeal entry"
+                    :data {:food "oatmeal"}}]
+          view (render ($ ui/entries-by-key-view
+                          {:entries entries
+                           :initial-expanded-key "food"
+                           :on-edit (fn [_])
+                           :on-delete (fn [_])}))]
+      (try
+        (let [food-btn (.closest (.getByText screen "food") "button")]
+          (is (= "true" (.getAttribute food-btn "aria-expanded")))
+          (is (some? (.getByText screen "Oatmeal entry"))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "saving from + on Keys view returns to Keys with key expanded"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          view (render ($ ui/app-root))]
+      (try
+        (.click fire-event (.getByText screen "+ New"))
+        (let [key-input (.getByPlaceholderText
+                         screen "Key name (e.g. pills, mileage)")
+              val-input (.getByPlaceholderText
+                         screen "Value (numeric, text)")]
+          (.change fire-event key-input #js {:target #js {:value "food"}})
+          (.change fire-event val-input #js {:target #js {:value "oatmeal"}}))
+        (.click fire-event (.getByText screen "Save Entry"))
+        (.click fire-event (.getByText screen "Keys"))
+        (.click fire-event (.getByRole screen "button"
+                                       #js {:name "New entry with food"}))
+        (let [val-input (.getByPlaceholderText
+                         screen "Value (numeric, text)")]
+          (.change fire-event val-input #js {:target #js {:value "salad"}}))
+        (.click fire-event (.getByText screen "Save Entry"))
+        (let [keys-tab (.getByText screen "Keys")
+              food-btn (.closest (.getByText screen "food") "button")]
+          (is (.contains (.-classList keys-tab) "active"))
+          (is (= "true" (.getAttribute food-btn "aria-expanded")))
+          (is (some? (.getByText screen "food: salad")))
+          (is (some? (.getByText screen "food: oatmeal"))))
+        (finally
+          ((js/goog.object.get view "unmount"))
+          (when (exists? js/window)
+            (set! (.-hash (.-location js/window)) ""))
+          (when (exists? js/localStorage)
+            (.clear js/localStorage)))))))
 
 (deftest entries-by-key-avg-interval-test
   (testing "shows avg between entries when 2+ entries exist, hides for 1"
