@@ -62,6 +62,27 @@
 (def gps-symbol "\u2316")
 (def chevron-right-symbol "\u25B8")
 (def chevron-down-symbol "\u25BE")
+(def sun-symbol "\u2600")
+(def moon-symbol "\u263E")
+(def auto-theme-symbol "\u25D0")
+
+(defn system-prefers-dark?
+  "Returns true if the browser/OS prefers dark color scheme."
+  []
+  (boolean
+   (and (exists? js/window)
+        (fn? (.-matchMedia js/window))
+        (.-matches (.matchMedia js/window "(prefers-color-scheme: dark)")))))
+
+(defn apply-theme!
+  "Applies the resolved theme ('light' or 'dark') to documentElement."
+  ([theme]
+   (apply-theme! theme (system-prefers-dark?)))
+  ([theme prefers-dark?]
+   (when (and (exists? js/document) (.-documentElement js/document))
+     (.setAttribute (.-documentElement js/document)
+                    "data-theme"
+                    (name (core/resolve-theme theme prefers-dark?))))))
 
 (defn get-browser-geolocation
   "Retrieves current GPS coordinates as formatted 'lat, lon' string using
@@ -864,6 +885,8 @@
                               :username ""
                               :password ""}))
         [sync-status set-sync-status] (hooks/use-state nil)
+        [theme set-theme]
+        (hooks/use-state (fn [] (core/normalize-theme (ls/get-item :theme))))
         syncing-ref (hooks/use-ref false)
         state-ref (hooks/use-ref nil)]
 
@@ -1057,6 +1080,19 @@
            (when (exists? js/window)
              (.removeEventListener js/window "hashchange" on-hash)))))
 
+      ;; 4. Apply theme to document root and listen for OS changes in :auto
+      (hooks/use-effect
+       [theme]
+       (apply-theme! theme)
+       (when (and (= theme :auto)
+                  (exists? js/window)
+                  (fn? (.-matchMedia js/window)))
+         (let [mq (.matchMedia js/window "(prefers-color-scheme: dark)")
+               on-change (fn [e] (apply-theme! :auto (.-matches e)))]
+           (when (fn? (.-addEventListener mq))
+             (.addEventListener mq "change" on-change)
+             (fn [] (.removeEventListener mq "change" on-change))))))
+
       (d/div
        {:class "app-container"}
        (d/header
@@ -1065,7 +1101,25 @@
                (d/img {:src "icon-192.png"
                        :alt "Structured Data Journal Icon"
                        :class "app-logo"})
-               (d/h1 {:class "app-title"} "Structured Data Journal")))
+               (d/h1 {:class "app-title"} "Structured Data Journal"))
+        (let [theme-label (case theme
+                            :light "Theme: Light (switch to dark)"
+                            :dark "Theme: Dark (switch to auto)"
+                            "Theme: Auto (switch to light)")
+              theme-icon (case theme
+                           :light sun-symbol
+                           :dark moon-symbol
+                           auto-theme-symbol)]
+          (d/button
+           {:type "button"
+            :class "btn btn-secondary btn-small theme-toggle-btn"
+            :aria-label theme-label
+            :title theme-label
+            :on-click (fn []
+                        (let [next-t (core/next-theme theme)]
+                          (set-theme next-t)
+                          (ls/set-item! :theme next-t)))}
+           theme-icon)))
        (d/nav
         {:class "nav-tabs"}
         (d/a {:class (str "tab-btn"

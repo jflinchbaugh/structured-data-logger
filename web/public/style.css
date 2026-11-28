@@ -10,8 +10,41 @@
   --danger: #dc2626;
   --tag-bg: #e0e7ff;
   --tag-text: #3730a3;
+  --input-bg: #ffffff;
+  --secondary-bg: #f1f5f9;
+  --hover-bg: #e2e8f0;
+  --subtle-hover-bg: #f8fafc;
+  --danger-bg: #fee2e2;
+  --danger-border: #fecaca;
+  --eval-bg: #f8fafc;
+  --chart-track-bg: #e2e8f0;
+  --chip-active-border: #c7d2fe;
   --radius: 8px;
   --font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --primary: #3b82f6;
+  --primary-hover: #2563eb;
+  --bg: #0f172a;
+  --surface: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #334155;
+  --success: #22c55e;
+  --danger: #f87171;
+  --tag-bg: #312e81;
+  --tag-text: #c7d2fe;
+  --input-bg: #0f172a;
+  --secondary-bg: #334155;
+  --hover-bg: #475569;
+  --subtle-hover-bg: #263349;
+  --danger-bg: #450a0a;
+  --danger-border: #7f1d1d;
+  --eval-bg: #0f172a;
+  --chart-track-bg: #334155;
+  --chip-active-border: #4f46e5;
 }
 
 * {
@@ -136,7 +169,8 @@ input, select, textarea {
   border-radius: var(--radius);
   font-size: 1rem;
   font-family: inherit;
-  background: #fff;
+  background: var(--input-bg);
+  color: var(--text);
 }
 
 textarea {
@@ -178,15 +212,15 @@ input:focus, select:focus, textarea:focus {
 }
 
 .btn-secondary {
-  background: #f1f5f9;
+  background: var(--secondary-bg);
   color: var(--text);
   border: 1px solid var(--border);
 }
 
 .btn-danger {
-  background: #fee2e2;
+  background: var(--danger-bg);
   color: var(--danger);
-  border: 1px solid #fecaca;
+  border: 1px solid var(--danger-border);
 }
 
 .btn-small {
@@ -227,7 +261,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .chip {
-  background: #f1f5f9;
+  background: var(--secondary-bg);
   border: 1px solid var(--border);
   border-radius: 9999px;
   padding: 6px 14px;
@@ -239,13 +273,13 @@ input:focus, select:focus, textarea:focus {
   color: var(--text);
 }
 .chip:hover {
-  background: #e2e8f0;
+  background: var(--hover-bg);
 }
 
 .chip.active {
   background: var(--tag-bg);
   color: var(--tag-text);
-  border-color: #c7d2fe;
+  border-color: var(--chip-active-border);
 }
 
 .chip-row.suggested-keys {
@@ -372,7 +406,7 @@ input:focus, select:focus, textarea:focus {
 }
 
 .eval-result {
-  background: #f8fafc;
+  background: var(--eval-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 12px;
@@ -402,7 +436,7 @@ input:focus, select:focus, textarea:focus {
 
 .bar-chart-bar-container {
   flex: 1;
-  background: #e2e8f0;
+  background: var(--chart-track-bg);
   border-radius: 4px;
   height: 20px;
   overflow: hidden;
@@ -537,7 +571,12 @@ input:focus, select:focus, textarea:focus {
 }
 
 .key-group-header:hover {
-  background: #f8fafc;
+  background: var(--subtle-hover-bg);
+}
+
+.theme-toggle-btn {
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .key-group-title {

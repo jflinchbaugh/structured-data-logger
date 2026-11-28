@@ -408,3 +408,26 @@
              (mapv :id (:entries (first grouped)))))
       (is (= ["1"] (mapv :id (:entries (second grouped)))))
       (is (= ["3"] (mapv :id (:entries (nth grouped 2))))))))
+
+(deftest theme-helpers-test
+  (testing "normalize-theme returns :dark, :light, or :auto"
+    (is (= :dark (sut/normalize-theme :dark)))
+    (is (= :dark (sut/normalize-theme "dark")))
+    (is (= :light (sut/normalize-theme :light)))
+    (is (= :light (sut/normalize-theme "light")))
+    (is (= :auto (sut/normalize-theme :auto)))
+    (is (= :auto (sut/normalize-theme "auto")))
+    (is (= :auto (sut/normalize-theme nil)))
+    (is (= :auto (sut/normalize-theme "unknown"))))
+
+  (testing "next-theme cycles :auto -> :light -> :dark -> :auto"
+    (is (= :light (sut/next-theme :auto)))
+    (is (= :dark (sut/next-theme :light)))
+    (is (= :auto (sut/next-theme :dark)))
+    (is (= :light (sut/next-theme nil))))
+
+  (testing "resolve-theme resolves :auto using prefers-dark?"
+    (is (= :dark (sut/resolve-theme :dark false)))
+    (is (= :light (sut/resolve-theme :light true)))
+    (is (= :dark (sut/resolve-theme :auto true)))
+    (is (= :light (sut/resolve-theme :auto false)))))

@@ -575,3 +575,56 @@
           (is (nil? (.queryByText screen "Older food entry"))))
         (finally
           ((js/goog.object.get view "unmount")))))))
+
+(deftest theme-toggle-test
+  (testing "apply-theme! sets data-theme on documentElement"
+    (ui/apply-theme! :auto true)
+    (is (= "dark" (.getAttribute (.-documentElement js/document) "data-theme")))
+    (ui/apply-theme! :auto false)
+    (is (= "light" (.getAttribute (.-documentElement js/document) "data-theme")))
+    (ui/apply-theme! :dark false)
+    (is (= "dark" (.getAttribute (.-documentElement js/document) "data-theme")))
+    (ui/apply-theme! :light true)
+    (is (= "light" (.getAttribute (.-documentElement js/document) "data-theme"))))
+
+  (testing "app-root cycles theme Auto -> Light -> Dark -> Auto"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          view (render ($ ui/app-root))]
+      (try
+        (is (= "light"
+               (.getAttribute (.-documentElement js/document) "data-theme")))
+        (let [auto-btn (.getByRole
+                        screen "button"
+                        #js {:name "Theme: Auto (switch to light)"})]
+          (is (= ui/auto-theme-symbol (.-textContent auto-btn)))
+          (is (= "Theme: Auto (switch to light)"
+                 (.getAttribute auto-btn "title")))
+          (.click fire-event auto-btn))
+        (let [light-btn (.getByRole
+                         screen "button"
+                         #js {:name "Theme: Light (switch to dark)"})]
+          (is (= ui/sun-symbol (.-textContent light-btn)))
+          (is (= "light"
+                 (.getAttribute (.-documentElement js/document)
+                                "data-theme")))
+          (.click fire-event light-btn))
+        (let [dark-btn (.getByRole
+                        screen "button"
+                        #js {:name "Theme: Dark (switch to auto)"})]
+          (is (= ui/moon-symbol (.-textContent dark-btn)))
+          (is (= "dark"
+                 (.getAttribute (.-documentElement js/document)
+                                "data-theme")))
+          (.click fire-event dark-btn))
+        (let [back-btn (.getByRole
+                        screen "button"
+                        #js {:name "Theme: Auto (switch to light)"})]
+          (is (= ui/auto-theme-symbol (.-textContent back-btn))))
+        (finally
+          ((js/goog.object.get view "unmount"))
+          (.removeAttribute (.-documentElement js/document) "data-theme")
+          (when (exists? js/localStorage)
+            (.clear js/localStorage)))))))

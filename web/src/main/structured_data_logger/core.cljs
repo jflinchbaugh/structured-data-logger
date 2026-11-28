@@ -538,3 +538,27 @@
       "dashboard" :dashboard
       "settings" :settings
       :entries)))
+
+(defn normalize-theme
+  "Normalizes a theme value to :dark, :light, or :auto (defaulting to :auto)."
+  [t]
+  (cond
+    (or (= t :dark) (= t "dark")) :dark
+    (or (= t :light) (= t "light")) :light
+    :else :auto))
+
+(defn next-theme
+  "Cycles theme keyword: :auto -> :light -> :dark -> :auto."
+  [t]
+  (case (normalize-theme t)
+    :auto :light
+    :light :dark
+    :dark :auto))
+
+(defn resolve-theme
+  "Resolves :auto theme using prefers-dark?, returning :dark or :light."
+  [theme prefers-dark?]
+  (let [t (normalize-theme theme)]
+    (if (= t :auto)
+      (if prefers-dark? :dark :light)
+      t)))
