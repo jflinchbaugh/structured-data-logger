@@ -828,9 +828,18 @@
                :on-delete on-delete})))))))
 
 (defnc entries-by-key-view
-  [{:keys [entries on-edit on-delete]}]
+  [{:keys [entries on-edit on-delete now-fn tick-ms]}]
   (let [[expanded-keys set-expanded-keys] (hooks/use-state #{})
+        get-now (or now-fn core/now-iso-str)
+        [now-ts set-now-ts] (hooks/use-state (fn [] (get-now)))
         groups (core/group-entries-by-key entries)]
+    (hooks/use-effect
+     [expanded-keys now-fn tick-ms]
+     (when (seq expanded-keys)
+       (set-now-ts (get-now))
+       (let [interval-ms (or tick-ms 1000)
+             id (js/setInterval (fn [] (set-now-ts (get-now))) interval-ms)]
+         (fn [] (js/clearInterval id)))))
     (d/div
      {:id "keys" :class "card"}
      (if (empty? groups)
@@ -860,6 +869,14 @@
             (when expanded?
               (d/div
                {:class "key-group-entries"}
+               (when-let [latest (first group-entries)]
+                 (when-let [secs (core/elapsed-seconds-between
+                                  (:timestamp latest)
+                                  now-ts)]
+                   (d/div {:class "key-group-since-latest"}
+                          (d/span {:class "entry-elapsed"}
+                                  (str (core/format-elapsed-duration secs)
+                                       " since most recent")))))
                (for [[entry prev-entry]
                      (map vector
                           group-entries

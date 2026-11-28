@@ -1,5 +1,5 @@
 (ns structured-data-logger.ui-test
-  (:require [cljs.test :refer [deftest is testing]]
+  (:require [cljs.test :refer [deftest is testing async]]
             [helix.core :refer [$]]
             ["jsdom" :refer [JSDOM]]
             [structured-data-logger.core :as core]
@@ -576,6 +576,44 @@
           (is (nil? (.queryByText screen "Older food entry"))))
         (finally
           ((js/goog.object.get view "unmount")))))))
+
+(deftest entries-by-key-since-most-recent-test
+  (testing "displays time since most recent at top and updates with clock"
+    (async done
+      (let [rtl (js/require "@testing-library/react")
+            render (.-render rtl)
+            screen (.-screen rtl)
+            fire-event (.-fireEvent rtl)
+            now-atom (atom "2026-09-03T10:00:05Z")
+            entries [{:id "1"
+                      :timestamp "2026-09-01T10:00:00Z"
+                      :description "Older food entry"
+                      :data {:food "oatmeal"}}
+                     {:id "2"
+                      :timestamp "2026-09-03T10:00:00Z"
+                      :description "Newer food entry"
+                      :data {:food "salad"}}]
+            view (render ($ ui/entries-by-key-view
+                            {:entries entries
+                             :now-fn (fn [] @now-atom)
+                             :tick-ms 25
+                             :on-edit (fn [_])
+                             :on-delete (fn [_])}))]
+        (let [food-btn (.closest (.getByText screen "food") "button")]
+          (.click fire-event food-btn)
+          (let [since-el (.getByText screen "5s since most recent")
+                newer (.getByText screen "Newer food entry")]
+            (is (some? since-el))
+            (is (= 4 (.compareDocumentPosition since-el newer))))
+          (reset! now-atom "2026-09-03T10:00:15Z")
+          (js/setTimeout
+           (fn []
+             (try
+               (is (some? (.getByText screen "15s since most recent")))
+               (finally
+                 ((js/goog.object.get view "unmount"))
+                 (done))))
+           60))))))
 
 (deftest theme-toggle-test
   (testing "apply-theme! sets data-theme on documentElement"

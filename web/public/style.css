@@ -613,6 +613,11 @@ input:focus, select:focus, textarea:focus {
   margin: 0 0 12px 6px;
 }
 
+.key-group-since-latest {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
 @media (max-width: 480px) {
   .app-container {
     padding: 10px;
