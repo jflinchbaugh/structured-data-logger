@@ -456,3 +456,37 @@
     (is (= "1d" (sut/format-elapsed-duration 86400)))
     (is (= "1d 1h" (sut/format-elapsed-duration 90000)))
     (is (= "2d" (sut/format-elapsed-duration 172800)))))
+
+(deftest queue-entries-for-sync-test
+  (testing "queues valid entries not already pending as put ops"
+    (let [e1 {:id "e1" :timestamp "2026-11-27T10:00:00Z"
+              :description "First" :data {:a 1}}
+          e2 {:id "e2" :timestamp "2026-11-27T11:00:00Z"
+              :description "Second" :data {:b 2}}
+          invalid {:id "" :timestamp ""}
+          ops (sut/queue-entries-for-sync [e1 e2 invalid] [])]
+      (is (= 2 (count ops)))
+      (is (every? (fn [op] (= "put" (:op op))) ops))
+      (is (every? (fn [op] (string? (:client-tx-id op))) ops))
+      (is (= [e1 e2]
+             (mapv (fn [op]
+                     (select-keys (:entry op)
+                                  [:id :timestamp :description :data]))
+                   ops)))))
+
+  (testing "preserves existing pending ops and avoids duplicate puts"
+    (let [e1 {:id "e1" :timestamp "2026-11-27T10:00:00Z"
+              :description "First" :data {:a 1}}
+          e2 {:id "e2" :timestamp "2026-11-27T11:00:00Z"
+              :description "Second" :data {:b 2}}
+          existing-put {:client-tx-id "tx-1" :op "put" :entry e1}
+          existing-del {:client-tx-id "tx-del" :op "delete" :id "e3"}
+          ops (sut/queue-entries-for-sync
+               [e1 e2]
+               [existing-put existing-del])]
+      (is (= 3 (count ops)))
+      (is (= existing-put (first ops)))
+      (is (= existing-del (second ops)))
+      (is (= "put" (:op (nth ops 2))))
+      (is (= e2 (select-keys (:entry (nth ops 2))
+                             [:id :timestamp :description :data]))))))

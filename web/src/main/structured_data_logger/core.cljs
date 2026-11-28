@@ -492,6 +492,23 @@
                   (or last-tx-id 0))
    :operations (or pending-ops [])})
 
+(defn queue-entries-for-sync
+  "Appends put operations for all valid entries not already queued in
+   pending-ops, preserving any existing pending operations."
+  [entries pending-ops]
+  (let [existing-ops (vec (or pending-ops []))
+        queued-ids (into #{}
+                         (keep (fn [op]
+                                 (when (= "put"
+                                          (name (or (:op op) "put")))
+                                   (get-in op [:entry :id]))))
+                         existing-ops)
+        new-ops (->> (or entries [])
+                     (filter valid-entry?)
+                     (remove (fn [e] (contains? queued-ids (:id e))))
+                     (mapv create-put-op))]
+    (into existing-ops new-ops)))
+
 (def email-regex #"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 (defn valid-email?

@@ -160,3 +160,26 @@
         (is (= "delete" (:op (first (:transactions c1-catchup-body)))))
         (is (= "e-1" (:id (first (:transactions c1-catchup-body)))))))))
 
+(deftest sync-json-with-form-urlencoded-content-type-test
+  (testing "Sync accepts JSON body when Content-Type is form-urlencoded"
+    (let [_ (db/register-journal! "dave" "dave" "password123")
+          auth-header "Basic ZGF2ZTpwYXNzd29yZDEyMw=="
+          payload (json/write-str
+                   {:since-tx-id 0
+                    :operations [{:client-tx-id "tx-curl-1"
+                                  :op "put"
+                                  :entry {:id "e-curl-1"
+                                          :timestamp "2026-11-27T10:00:00Z"
+                                          :description "From curl"
+                                          :data {:walk true}}}]})
+          req (-> (mock/request :post "/journal/api/sync/dave")
+                  (mock/header "authorization" auth-header)
+                  (mock/content-type "application/x-www-form-urlencoded")
+                  (mock/body payload))
+          resp (sut/app req)
+          body (json/read-str (:body resp) :key-fn keyword)]
+      (is (= 200 (:status resp)))
+      (is (= 1 (:last-tx-id body)))
+      (is (= 1 (count (:entries body))))
+      (is (= "e-curl-1" (-> body :entries first :id))))))
+

@@ -1213,20 +1213,29 @@
               :sync-status sync-status
               :on-save-config
               (fn [new-cfg]
-                (set-config new-cfg)
-                (ls/set-item! :sync-config new-cfg)
-                (set-last-tx-id 0)
-                (ls/set-item! :last-tx-id 0)
-                (when (.-current state-ref)
-                  (set! (.-current state-ref)
-                        (assoc (.-current state-ref)
-                               :config new-cfg
-                               :last-tx-id 0)))
-                (set-sync-status "Settings saved. Syncing full history...")
-                (js/setTimeout
-                 (fn []
-                   (do-sync! "Syncing full history..." 0))
-                 50))
+                (let [cur-entries (or (:entries (.-current state-ref))
+                                      entries)
+                      cur-pending (or (:pending-ops (.-current state-ref))
+                                      pending-ops)
+                      queued-ops (core/queue-entries-for-sync
+                                  cur-entries cur-pending)]
+                  (set-config new-cfg)
+                  (ls/set-item! :sync-config new-cfg)
+                  (set-pending-ops queued-ops)
+                  (ls/set-item! :pending-ops queued-ops)
+                  (set-last-tx-id 0)
+                  (ls/set-item! :last-tx-id 0)
+                  (when (.-current state-ref)
+                    (set! (.-current state-ref)
+                          (assoc (.-current state-ref)
+                                 :config new-cfg
+                                 :pending-ops queued-ops
+                                 :last-tx-id 0)))
+                  (set-sync-status "Settings saved. Syncing full history...")
+                  (js/setTimeout
+                   (fn []
+                     (do-sync! "Syncing full history..." 0))
+                   50)))
               :on-register do-register!
               :on-sync do-sync!}))
 

@@ -186,7 +186,9 @@
        :access-control-allow-origin [#".*"]
        :access-control-allow-methods [:get :put :post :delete])
       (rmd/wrap-defaults
-       (assoc rmd/api-defaults :proxy true))))
+       (-> rmd/api-defaults
+           (assoc :proxy true)
+           (assoc-in [:params :urlencoded] false)))))
 
 (defn connect-db!
   "Connect to Datahike persistence at target path."
