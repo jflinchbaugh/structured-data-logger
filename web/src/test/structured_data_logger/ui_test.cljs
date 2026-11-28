@@ -682,6 +682,37 @@
           (when (exists? js/window)
             (set! (.-hash (.-location js/window)) "")))))))
 
+(deftest entries-by-key-avg-interval-test
+  (testing "shows avg between entries when 2+ entries exist, hides for 1"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "First food"
+                    :data {:food "oatmeal" :mood "good"}}
+                   {:id "2"
+                    :timestamp "2026-09-02T10:00:00Z"
+                    :description "Second food"
+                    :data {:food "salad"}}
+                   {:id "3"
+                    :timestamp "2026-09-05T10:00:00Z"
+                    :description "Third food"
+                    :data {:food "soup"}}]
+          view (render ($ ui/entries-by-key-view
+                          {:entries entries
+                           :now-fn (fn [] "2026-09-05T10:00:05Z")}))]
+      (try
+        (.click fire-event (.closest (.getByText screen "food") "button"))
+        (is (some? (.getByText screen "5s since most recent")))
+        (is (some? (.getByText screen "2d avg between entries")))
+        (.click fire-event (.closest (.getByText screen "mood") "button"))
+        (is (some? (.getByText screen "4d since most recent")))
+        (is (= 1 (count (.getAllByText screen #"avg between entries"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
 (deftest theme-toggle-test
   (testing "apply-theme! sets data-theme on documentElement"
     (ui/apply-theme! :auto true)

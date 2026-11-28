@@ -879,14 +879,23 @@
             (when expanded?
               (d/div
                {:class "key-group-entries"}
-               (when-let [latest (first group-entries)]
-                 (when-let [secs (core/elapsed-seconds-between
-                                  (:timestamp latest)
-                                  now-ts)]
-                   (d/div {:class "key-group-since-latest"}
-                          (d/span {:class "entry-elapsed"}
-                                  (str (core/format-elapsed-duration secs)
-                                       " since most recent")))))
+               (let [latest (first group-entries)
+                     since-secs (when latest
+                                  (core/elapsed-seconds-between
+                                   (:timestamp latest)
+                                   now-ts))
+                     avg-secs (core/average-interval-seconds group-entries)]
+                 (when (or since-secs avg-secs)
+                   (d/div
+                    {:class "key-group-since-latest"}
+                    (when since-secs
+                      (d/span {:class "entry-elapsed"}
+                              (str (core/format-elapsed-duration since-secs)
+                                   " since most recent")))
+                    (when avg-secs
+                      (d/span {:class "entry-elapsed"}
+                              (str (core/format-elapsed-duration avg-secs)
+                                   " avg between entries"))))))
                (for [[entry prev-entry]
                      (map vector
                           group-entries

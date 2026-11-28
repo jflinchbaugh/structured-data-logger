@@ -389,7 +389,7 @@
                     :description "Empty data" :data {}}]]
       (is (= [] (sut/group-entries-by-key entries)))))
 
-  (testing "groups by normalized key, sorted by key, entries desc"
+  (testing "groups by normalized key, sorted by most recent entry desc"
     (let [entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
                     :description "Old food"
                     :data {:food "oatmeal" :mood "good"}}
@@ -403,11 +403,35 @@
                     :description "No keys"
                     :data {}}]
           grouped (sut/group-entries-by-key entries)]
-      (is (= ["food" "mood" "pills"] (mapv :key grouped)))
+      (is (= ["food" "pills" "mood"] (mapv :key grouped)))
       (is (= ["2" "3" "1"]
              (mapv :id (:entries (first grouped)))))
-      (is (= ["1"] (mapv :id (:entries (second grouped)))))
-      (is (= ["3"] (mapv :id (:entries (nth grouped 2))))))))
+      (is (= ["3"] (mapv :id (:entries (second grouped)))))
+      (is (= ["1"] (mapv :id (:entries (nth grouped 2)))))))
+
+  (testing "breaks ties alphabetically when most recent timestamps match"
+    (let [entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
+                    :data {:zeta 1 :alpha 2}}]
+          grouped (sut/group-entries-by-key entries)]
+      (is (= ["alpha" "zeta"] (mapv :key grouped))))))
+
+(deftest average-interval-seconds-test
+  (testing "returns nil for nil, empty, or single-entry collections"
+    (is (nil? (sut/average-interval-seconds nil)))
+    (is (nil? (sut/average-interval-seconds [])))
+    (is (nil? (sut/average-interval-seconds
+               [{:id "1" :timestamp "2026-09-01T10:00:00Z"}]))))
+
+  (testing "computes mean interval in seconds for 2+ entries"
+    (is (= 172800.0
+           (sut/average-interval-seconds
+            [{:id "1" :timestamp "2026-09-01T10:00:00Z"}
+             {:id "2" :timestamp "2026-09-03T10:00:00Z"}])))
+    (is (= 172800.0
+           (sut/average-interval-seconds
+            [{:id "2" :timestamp "2026-09-02T10:00:00Z"}
+             {:id "3" :timestamp "2026-09-05T10:00:00Z"}
+             {:id "1" :timestamp "2026-09-01T10:00:00Z"}])))))
 
 (deftest theme-helpers-test
   (testing "normalize-theme returns :dark, :light, or :auto"

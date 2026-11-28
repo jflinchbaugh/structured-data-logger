@@ -440,8 +440,9 @@
        vec))
 
 (defn group-entries-by-key
-  "Groups valid entries by normalized key name, sorted alphabetically by key,
-   with each group's entries ordered by timestamp descending."
+  "Groups valid entries by normalized key name, sorted by most recent entry
+   timestamp descending (with key name ascending as tie-breaker), with each
+   group's entries ordered by timestamp descending."
   [entries]
   (let [sorted (sort-entries-descending entries)
         grouped (reduce
@@ -456,7 +457,13 @@
                              ks)))
                  {}
                  sorted)]
-    (->> (sort-by first grouped)
+    (->> grouped
+         (sort (fn [[k1 es1] [k2 es2]]
+                 (let [ts-cmp (compare (:timestamp (first es2))
+                                       (:timestamp (first es1)))]
+                   (if (zero? ts-cmp)
+                     (compare k1 k2)
+                     ts-cmp))))
          (mapv (fn [[k-str es]]
                  {:key k-str :entries es})))))
 
@@ -614,3 +621,16 @@
                     (str mins "m " secs "s")
                     (str mins "m"))
       :else (str secs "s"))))
+
+(defn average-interval-seconds
+  "Returns the mean interval in seconds between consecutive entries, or nil
+   if fewer than two valid timestamped entries exist."
+  [entries]
+  (let [sorted (->> (or entries [])
+                    (filter valid-entry?)
+                    (sort-by :timestamp))
+        diffs (keep (fn [[a b]]
+                      (elapsed-seconds-between (:timestamp a)
+                                               (:timestamp b)))
+                    (map vector sorted (rest sorted)))]
+    (average diffs)))
