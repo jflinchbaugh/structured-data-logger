@@ -172,6 +172,56 @@ podman run --rm -i \
   load-db /var/lib/datahike/journal.sqlite < backup.edn
 ```
 
+#### Merging New Data into an Existing Journal
+
+`load-db` is intended for full backup/restore (it overwrites `tx-log` and
+`last-tx-id`). To merge new entries into an existing journal so connected
+clients receive them on their next sync, `POST` `"put"` operations to
+`/journal/api/sync/<journal-id>` with HTTP Basic Auth:
+
+```json
+{
+  "since-tx-id": 0,
+  "operations": [
+    {
+      "client-tx-id": "a1b2c3d4-unique-tx-id",
+      "op": "put",
+      "entry": {
+        "id": "e1f2g3h4-unique-entry-id",
+        "timestamp": "2026-11-27T19:30:00Z",
+        "description": "Evening walk",
+        "data": {
+          "mileage": 2.5,
+          "mood": "good"
+        }
+      }
+    }
+  ]
+}
+```
+
+Example `curl` command:
+
+```bash
+curl -s -u your@email.com:yourpassword -X POST \
+  -H 'Content-Type: application/json' \
+  -d '{"since-tx-id":0,
+       "operations":[{"client-tx-id":"a1b2c3d4-unique-tx-id",
+                      "op":"put",
+                      "entry":{"id":"e1f2g3h4-unique-entry-id",
+                               "timestamp":"2026-11-27T19:30:00Z",
+                               "description":"Evening walk",
+                               "data":{"mileage":2.5,
+                                       "mood":"good"}}}]}' \
+  http://localhost:6000/journal/api/sync/<journal-id>
+```
+
+- `client-tx-id`: unique string per operation (used to deduplicate retries).
+- `entry.id`: unique non-blank string (reusing an existing ID updates it).
+- `entry.timestamp`: non-blank ISO-8601 UTC string.
+- `entry.description` and `entry.data`: optional (use lower-kebab-case keys
+  in `data` to match the web UI).
+
 ### 4. Install as a Systemd User Quadlet
 
 For automated background startup on boot:
