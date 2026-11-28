@@ -337,7 +337,23 @@
     (is (= :entries (sut/hash->tab "#")))
     (is (= :entries (sut/hash->tab "")))
     (is (= :entries (sut/hash->tab nil)))
-    (is (= :entries (sut/hash->tab "#unknown")))))
+    (is (= :entries (sut/hash->tab "#unknown"))))
+
+  (testing "normalize-default-tab validates tab keywords and strings"
+    (is (= :entries (sut/normalize-default-tab :entries)))
+    (is (= :keys (sut/normalize-default-tab :keys)))
+    (is (= :new (sut/normalize-default-tab :new)))
+    (is (= :dashboard (sut/normalize-default-tab :dashboard)))
+    (is (= :settings (sut/normalize-default-tab :settings)))
+    (is (= :keys (sut/normalize-default-tab "keys")))
+    (is (= :entries (sut/normalize-default-tab nil)))
+    (is (= :entries (sut/normalize-default-tab :unknown))))
+
+  (testing "hash->tab uses default-tab when hash is empty or unknown"
+    (is (= :keys (sut/hash->tab "" :keys)))
+    (is (= :keys (sut/hash->tab nil :keys)))
+    (is (= :keys (sut/hash->tab "#unknown" :keys)))
+    (is (= :entries (sut/hash->tab "#entries" :keys)))))
 
 (deftest format-coordinates-test
   (testing "format-coordinates formats lat and lon to fixed 6 decimals"

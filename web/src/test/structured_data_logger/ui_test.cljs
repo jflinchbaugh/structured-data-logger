@@ -912,4 +912,72 @@
       (try
         (is (nil? (.querySelector (.-container view) "#entries")))
         (finally
-          ((js/goog.object.get view "unmount"))))))))
+          ((js/goog.object.get view "unmount")))))))
+
+(deftest default-tab-setting-test
+  (testing "settings-view renders Default Tab select and calls on-change"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          changed (atom nil)
+          view (render ($ ui/settings-view
+                          {:config {:user-id "" :username "" :password ""}
+                           :pending-ops []
+                           :default-tab :entries
+                           :on-change-default-tab (fn [t] (reset! changed t))
+                           :on-save-config (fn [_])
+                           :on-register (fn [_])
+                           :on-sync (fn [_])}))]
+      (try
+        (is (some? (.getByText screen "Login & Sync")))
+        (is (some? (.getByText screen "App Settings")))
+        (let [sel (.getByLabelText screen "Default Tab")]
+          (is (= "entries" (.-value sel)))
+          (.change fire-event sel #js {:target #js {:value "keys"}})
+          (is (= :keys @changed)))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "app-root launches on saved :default-tab when hash is empty"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)]
+      (when (exists? js/localStorage)
+        (.setItem js/localStorage ":default-tab" ":keys"))
+      (when (exists? js/window)
+        (set! (.-hash (.-location js/window)) ""))
+      (let [view (render ($ ui/app-root))]
+        (try
+          (let [keys-tab (.getByText screen "Keys")]
+            (is (.contains (.-classList keys-tab) "active")))
+          (finally
+            ((js/goog.object.get view "unmount"))
+            (when (exists? js/window)
+              (set! (.-hash (.-location js/window)) ""))
+            (when (exists? js/localStorage)
+              (.clear js/localStorage)))))))
+
+  (testing "clicking header link navigates to configured default-tab"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)]
+      (when (exists? js/localStorage)
+        (.setItem js/localStorage ":default-tab" ":keys"))
+      (when (exists? js/window)
+        (set! (.-hash (.-location js/window)) "#settings"))
+      (let [view (render ($ ui/app-root))]
+        (try
+          (let [settings-tab (.getByText screen "Sync / Settings")]
+            (is (.contains (.-classList settings-tab) "active")))
+          (.click fire-event
+                  (.closest (.getByText screen "Structured Data Journal") "a"))
+          (let [keys-tab (.getByText screen "Keys")]
+            (is (.contains (.-classList keys-tab) "active")))
+          (finally
+            ((js/goog.object.get view "unmount"))
+            (when (exists? js/window)
+              (set! (.-hash (.-location js/window)) ""))
+            (when (exists? js/localStorage)
+              (.clear js/localStorage)))))))))

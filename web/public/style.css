@@ -596,6 +596,19 @@ input:focus, select:focus, textarea:focus {
   margin-top: 16px;
 }
 
+.settings-section + .settings-section {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.settings-section-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 12px;
+}
+
 .settings-actions {
   display: flex;
   gap: 8px;

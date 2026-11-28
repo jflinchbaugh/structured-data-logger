@@ -639,7 +639,14 @@
           (with-out-str (pp/pprint (:result eval-out)))))))))
 
 (defnc settings-view
-  [{:keys [config pending-ops on-save-config on-register on-sync sync-status]}]
+  [{:keys [config
+           pending-ops
+           default-tab
+           on-change-default-tab
+           on-save-config
+           on-register
+           on-sync
+           sync-status]}]
   (let [[user-id set-user-id]
         (hooks/use-state (or (:user-id config) ""))
         [username set-username]
@@ -654,85 +661,105 @@
     (d/div
      {:class "card"}
      (d/div
-      {:class "card-header-row"}
-      (d/h3 {:class "card-title card-title-inline"}
-            "Backend Sync & Settings")
-      (if (pos? pending-count)
-        (d/span {:class "badge badge-unsynced"}
-                (str pending-count " unsynced"))
-        (d/span {:class "badge badge-synced"}
-                "Synced")))
+      {:class "settings-section"}
+      (d/div
+       {:class "card-header-row"}
+       (d/h4 {:class "settings-section-title"} "Login & Sync")
+       (if (pos? pending-count)
+         (d/span {:class "badge badge-unsynced"}
+                 (str pending-count " unsynced"))
+         (d/span {:class "badge badge-synced"}
+                 "Synced")))
+      (d/div
+       {:class "form-group"}
+       (d/label "Sync ID / Device ID")
+       (d/input {:value user-id
+                 :placeholder "e.g. my-device"
+                 :on-change (fn [e]
+                              (set-user-id (.. e -target -value)))}))
+
+      (d/div
+       {:class "form-group"}
+       (d/label "Email Address (Username)")
+       (d/input {:type "email"
+                 :value username
+                 :placeholder "user@example.com"
+                 :on-change (fn [e]
+                              (set-username (.. e -target -value)))}))
+
+      (d/div
+       {:class "form-group"}
+       (d/label "Password")
+       (d/input {:type "password"
+                 :value password
+                 :placeholder "Password"
+                 :on-change (fn [e]
+                              (set-password (.. e -target -value)))}))
+
+      (d/div
+       {:class "settings-actions"}
+       (d/button
+        {:class (str "btn btn-primary" (when dirty? " btn-highlight"))
+         :on-click
+         (fn []
+           (let [new-cfg {:user-id user-id
+                          :username username
+                          :password password}]
+             (on-save-config new-cfg)))}
+        (if dirty? "Save Settings *" "Save Settings"))
+
+       (d/button
+        {:class "btn btn-secondary"
+         :disabled dirty?
+         :title (when dirty? "Save settings before registering")
+         :on-click
+         (fn []
+           (let [cfg {:user-id user-id
+                      :username username
+                      :password password}]
+             (on-register cfg)))}
+        "Register Account")
+
+       (d/button
+        {:class "btn btn-secondary"
+         :disabled dirty?
+         :title (when dirty? "Save settings before syncing")
+         :on-click #(when on-sync (on-sync "Syncing with backend..."))}
+        "Sync Now"))
+
+      (when sync-status
+        (d/div {:class "sync-status-msg"}
+               sync-status)))
 
      (d/div
-      {:class "form-group"}
-      (d/label "Sync ID / Device ID")
-      (d/input {:value user-id
-                :placeholder "e.g. my-device"
-                :on-change (fn [e]
-                             (set-user-id (.. e -target -value)))}))
-
-     (d/div
-      {:class "form-group"}
-      (d/label "Email Address (Username)")
-      (d/input {:type "email"
-                :value username
-                :placeholder "user@example.com"
-                :on-change (fn [e]
-                             (set-username (.. e -target -value)))}))
-
-     (d/div
-      {:class "form-group"}
-      (d/label "Password")
-      (d/input {:type "password"
-                :value password
-                :placeholder "Password"
-                :on-change (fn [e]
-                             (set-password (.. e -target -value)))}))
-
-     (d/div
-      {:class "settings-actions"}
-      (d/button
-       {:class (str "btn btn-primary" (when dirty? " btn-highlight"))
-        :on-click
-        (fn []
-          (let [new-cfg {:user-id user-id
-                         :username username
-                         :password password}]
-            (on-save-config new-cfg)))}
-       (if dirty? "Save Settings *" "Save Settings"))
-
-      (d/button
-       {:class "btn btn-secondary"
-        :disabled dirty?
-        :title (when dirty? "Save settings before registering")
-        :on-click
-        (fn []
-          (let [cfg {:user-id user-id
-                     :username username
-                     :password password}]
-            (on-register cfg)))}
-       "Register Account")
-
-      (d/button
-       {:class "btn btn-secondary"
-        :disabled dirty?
-        :title (when dirty? "Save settings before syncing")
-        :on-click #(when on-sync (on-sync "Syncing with backend..."))}
-       "Sync Now"))
-
-     (when sync-status
-       (d/div {:class "sync-status-msg"}
-              sync-status))
+      {:class "settings-section"}
+      (d/h4 {:class "settings-section-title"} "App Settings")
+      (d/div
+       {:class "form-group"}
+       (d/label {:html-for "default-tab-select"} "Default Tab")
+       (d/select
+        {:id "default-tab-select"
+         :value (name (core/normalize-default-tab default-tab))
+         :on-change
+         (fn [e]
+           (when on-change-default-tab
+             (on-change-default-tab (keyword (.. e -target -value)))))}
+        (d/option {:value "entries"} "Entries")
+        (d/option {:value "keys"} "Keys")
+        (d/option {:value "new"} "+ New")
+        (d/option {:value "dashboard"} "Dashboard")
+        (d/option {:value "settings"} "Sync / Settings"))))
 
      (d/div {:class "build-info"}
             (str "Build: " version/build-date)))))
 
 (defn current-window-tab
   "Reads the active tab from window.location.hash."
-  []
-  (if (exists? js/window)
-    (core/hash->tab (.-hash (.-location js/window)))
-    :entries))
+  ([] (current-window-tab :entries))
+  ([default-tab]
+   (if (exists? js/window)
+     (core/hash->tab (.-hash (.-location js/window)) default-tab)
+     (core/normalize-default-tab default-tab))))
 
 (defn set-window-hash!
   "Updates window.location.hash to reflect the active tab."
@@ -950,7 +977,11 @@
   ))
 
 (defnc app-root []
-  (let [[active-tab set-active-tab] (hooks/use-state current-window-tab)
+  (let [[default-tab set-default-tab]
+        (hooks/use-state
+         (fn [] (core/normalize-default-tab (ls/get-item :default-tab))))
+        [active-tab set-active-tab]
+        (hooks/use-state (fn [] (current-window-tab default-tab)))
         [entries set-entries]
         (hooks/use-state (filterv core/valid-entry?
                                   (or (ls/get-item :journal-entries) [])))
@@ -1155,9 +1186,9 @@
 
       ;; 3. Sync active tab with window hash changes (back/forward / links)
       (hooks/use-effect
-       :once
+       [default-tab]
        (let [on-hash (fn []
-                       (let [t (current-window-tab)]
+                       (let [t (current-window-tab default-tab)]
                          (set-active-tab t)
                          (when (not= t :new)
                            (set-editing-entry nil)
@@ -1188,7 +1219,13 @@
        (d/header
         {:class "app-header"}
         (d/a {:class "app-brand"
-              :href "./"}
+              :href "./"
+              :on-click (fn [e]
+                          (.preventDefault e)
+                          (set-editing-entry nil)
+                          (set-initial-new-key nil)
+                          (set-expanded-key-on-return nil)
+                          (navigate-to! default-tab))}
              (d/img {:src "icon-192.png"
                      :alt "Structured Data Journal Icon"
                      :class "app-logo"})
@@ -1315,6 +1352,12 @@
           ($ settings-view
              {:config config
               :pending-ops pending-ops
+              :default-tab default-tab
+              :on-change-default-tab
+              (fn [tab]
+                (let [t (core/normalize-default-tab tab)]
+                  (set-default-tab t)
+                  (ls/set-item! :default-tab t)))
               :sync-status sync-status
               :on-save-config
               (fn [new-cfg]

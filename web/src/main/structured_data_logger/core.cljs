@@ -551,16 +551,29 @@
     :settings "#settings"
     "#entries"))
 
+(defn normalize-default-tab
+  "Normalizes a default tab value to a valid tab keyword, defaulting to
+   :entries."
+  [tab]
+  (let [k (if (keyword? tab)
+            tab
+            (some-> tab str str/trim str/lower-case keyword))]
+    (if (contains? #{:entries :keys :new :dashboard :settings} k)
+      k
+      :entries)))
+
 (defn hash->tab
   "Converts a URL hash string (with or without '#') into a tab keyword."
-  [h]
-  (let [clean (some-> h str (str/replace #"^#" "") str/trim str/lower-case)]
-    (case clean
-      "keys" :keys
-      "new" :new
-      "dashboard" :dashboard
-      "settings" :settings
-      :entries)))
+  ([h] (hash->tab h :entries))
+  ([h default-tab]
+   (let [clean (some-> h str (str/replace #"^#" "") str/trim str/lower-case)]
+     (case clean
+       "entries" :entries
+       "keys" :keys
+       "new" :new
+       "dashboard" :dashboard
+       "settings" :settings
+       (normalize-default-tab default-tab)))))
 
 (defn normalize-theme
   "Normalizes a theme value to :dark, :light, or :auto (defaulting to :auto)."
