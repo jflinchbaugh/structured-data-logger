@@ -389,7 +389,7 @@
                     :description "Empty data" :data {}}]]
       (is (= [] (sut/group-entries-by-key entries)))))
 
-  (testing "groups by normalized key, sorted by most recent entry desc"
+  (testing "groups by normalized key, sorted using blended-keys"
     (let [entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
                     :description "Old food"
                     :data {:food "oatmeal" :mood "good"}}
@@ -409,11 +409,15 @@
       (is (= ["3"] (mapv :id (:entries (second grouped)))))
       (is (= ["1"] (mapv :id (:entries (nth grouped 2)))))))
 
-  (testing "breaks ties alphabetically when most recent timestamps match"
+  (testing "orders groups using blended-keys (recent + frequent)"
     (let [entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
-                    :data {:zeta 1 :alpha 2}}]
+                    :data {:calories 200}}
+                   {:id "2" :timestamp "2026-09-02T10:00:00Z"
+                    :data {:calories 300}}
+                   {:id "3" :timestamp "2026-09-03T10:00:00Z"
+                    :data {:food "oatmeal" :pills "aspirin"}}]
           grouped (sut/group-entries-by-key entries)]
-      (is (= ["alpha" "zeta"] (mapv :key grouped))))))
+      (is (= ["food" "calories" "pills"] (mapv :key grouped))))))
 
 (deftest average-interval-seconds-test
   (testing "returns nil for nil, empty, or single-entry collections"

@@ -440,9 +440,9 @@
        vec))
 
 (defn group-entries-by-key
-  "Groups valid entries by normalized key name, sorted by most recent entry
-   timestamp descending (with key name ascending as tie-breaker), with each
-   group's entries ordered by timestamp descending."
+  "Groups valid entries by normalized key name, ordered using blended-keys
+   (matching suggested keys), with each group's entries ordered by timestamp
+   descending."
   [entries]
   (let [sorted (sort-entries-descending entries)
         grouped (reduce
@@ -456,16 +456,15 @@
                              acc
                              ks)))
                  {}
-                 sorted)]
-    (->> grouped
-         (sort (fn [[k1 es1] [k2 es2]]
-                 (let [ts-cmp (compare (:timestamp (first es2))
-                                       (:timestamp (first es1)))]
-                   (if (zero? ts-cmp)
-                     (compare k1 k2)
-                     ts-cmp))))
-         (mapv (fn [[k-str es]]
-                 {:key k-str :entries es})))))
+                 sorted)
+        key-order (->> (blended-keys sorted)
+                       (map (fn [k] (to-kebab-case (name k))))
+                       (remove str/blank?)
+                       distinct
+                       (filter (fn [k-str] (contains? grouped k-str))))]
+    (mapv (fn [k-str]
+            {:key k-str :entries (get grouped k-str)})
+          key-order)))
 
 (defn apply-transactions
   "Applies an ordered collection of transactions to an entries vector,

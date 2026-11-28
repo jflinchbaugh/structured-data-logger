@@ -605,6 +605,28 @@
           (is (nil? (.queryByText screen "Newer food entry")))
           (is (nil? (.queryByText screen "Older food entry"))))
         (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "orders key headers using blended-keys"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
+                    :data {:calories 200}}
+                   {:id "2" :timestamp "2026-09-02T10:00:00Z"
+                    :data {:calories 300}}
+                   {:id "3" :timestamp "2026-09-03T10:00:00Z"
+                    :data {:food "oatmeal" :pills "aspirin"}}]
+          view (render ($ ui/entries-by-key-view
+                          {:entries entries
+                           :on-edit (fn [_])
+                           :on-delete (fn [_])}))]
+      (try
+        (let [container (.-container view)
+              names (array-seq
+                     (.querySelectorAll container ".key-group-name"))
+              name-texts (mapv (fn [el] (.-textContent el)) names)]
+          (is (= ["food" "calories" "pills"] name-texts)))
+        (finally
           ((js/goog.object.get view "unmount")))))))
 
 (deftest entries-by-key-since-most-recent-test
