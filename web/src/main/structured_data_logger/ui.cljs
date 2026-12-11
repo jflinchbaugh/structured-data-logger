@@ -769,8 +769,21 @@
       (when (not= (.-hash (.-location js/window)) h)
         (set! (.-hash (.-location js/window)) h)))))
 
+(defnc entry-gap-divider
+  [{:keys [elapsed-label value-delta-label]}]
+  (d/div
+   {:class "entry-gap-divider"}
+   (d/div
+    {:class "entry-gap-pill"}
+    (when elapsed-label
+      (d/span {:class "entry-gap-elapsed"} elapsed-label))
+    (when (and elapsed-label value-delta-label)
+      (d/span {:class "entry-gap-sep"} "\u00B7"))
+    (when value-delta-label
+      (d/span {:class "entry-gap-delta"} value-delta-label)))))
+
 (defnc entry-list-item
-  [{:keys [entry on-edit on-delete elapsed-label value-delta-label]}]
+  [{:keys [entry on-edit on-delete]}]
   (let [[confirming-delete? set-confirming-delete!] (hooks/use-state false)
         delete-btn-ref (hooks/use-ref nil)]
     (hooks/use-effect
@@ -790,15 +803,6 @@
       (d/div
        {:class "entry-header"}
        (d/span (core/format-local-datetime (:timestamp entry))))
-      (when (or elapsed-label value-delta-label)
-        (d/div
-         {:class "entry-stats"}
-         (when elapsed-label
-           (d/span {:class "entry-elapsed"}
-                   (str elapsed-label " since previous")))
-         (when value-delta-label
-           (d/span {:class "entry-elapsed"}
-                   value-delta-label))))
       (d/div {:class "entry-desc"} (:description entry))
       (when (seq (:data entry))
         (d/div
@@ -983,29 +987,35 @@
                     (when rate-label
                       (d/span {:class "entry-elapsed"}
                               (str rate-label " avg change"))))))
-               (for [[entry prev-entry]
-                     (map vector
-                          group-entries
-                          (concat (rest group-entries) [nil]))]
-                 (let [elapsed
-                       (when prev-entry
-                         (when-let [secs (core/elapsed-seconds-between
-                                          (:timestamp prev-entry)
-                                          (:timestamp entry))]
-                           (core/format-elapsed-duration secs)))
-                       cur-val (core/entry-numeric-value entry key)
-                       prev-val (when prev-entry
-                                  (core/entry-numeric-value prev-entry key))
-                       value-delta
-                       (when (and (some? cur-val) (some? prev-val))
-                         (core/format-signed-delta (- cur-val prev-val)))]
-                   ($ entry-list-item
-                      {:key (str key "-" (:id entry))
-                       :entry entry
-                       :elapsed-label elapsed
-                       :value-delta-label value-delta
-                       :on-edit on-edit
-                       :on-delete on-delete}))))))))))
+               (mapcat
+                (fn [[entry prev-entry]]
+                  (let [elapsed
+                        (when prev-entry
+                          (when-let [secs (core/elapsed-seconds-between
+                                           (:timestamp prev-entry)
+                                           (:timestamp entry))]
+                            (core/format-elapsed-duration secs)))
+                        cur-val (core/entry-numeric-value entry key)
+                        prev-val (when prev-entry
+                                   (core/entry-numeric-value prev-entry key))
+                        value-delta
+                        (when (and (some? cur-val) (some? prev-val))
+                          (core/format-signed-delta (- cur-val prev-val)))
+                        item ($ entry-list-item
+                                {:key (str key "-" (:id entry))
+                                 :entry entry
+                                 :on-edit on-edit
+                                 :on-delete on-delete})]
+                    (if (or elapsed value-delta)
+                      [item
+                       ($ entry-gap-divider
+                          {:key (str key "-" (:id entry) "-gap")
+                           :elapsed-label elapsed
+                           :value-delta-label value-delta})]
+                      [item])))
+                (map vector
+                     group-entries
+                     (concat (rest group-entries) [nil]))))))))))
   ))
 
 (defnc app-root []

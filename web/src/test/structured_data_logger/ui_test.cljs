@@ -151,39 +151,35 @@
           ((js/goog.object.get view "unmount"))))))
 
   (testing "EntryListItem renders stats on a separate line below date"
+  (testing "entry-gap-divider renders elapsed and delta with separator"
     (let [rtl (js/require "@testing-library/react")
           render (.-render rtl)
           screen (.-screen rtl)
-          sample {:id "e1"
-                  :timestamp "2026-09-10T12:00:00Z"
-                  :description "Morning run"
-                  :data {:miles 3.5}}
-          view (render ($ ui/entry-list-item
-                          {:entry sample
-                           :elapsed-label "2d"
+          view (render ($ ui/entry-gap-divider
+                          {:elapsed-label "2d"
                            :value-delta-label "+5"}))]
       (try
         (let [container (.-container view)
-              header (.querySelector container ".entry-header")
-              stats (.querySelector container ".entry-stats")]
-          (is (some? header))
-          (is (nil? (.querySelector header ".entry-elapsed")))
-          (is (some? stats))
-          (is (= 4 (.compareDocumentPosition header stats)))
-          (is (some? (.getByText screen "2d since previous")))
+              divider (.querySelector container ".entry-gap-divider")
+              pill (.querySelector container ".entry-gap-pill")]
+          (is (some? divider))
+          (is (some? pill))
+          (is (some? (.getByText screen "2d")))
+          (is (some? (.getByText screen "\u00B7")))
           (is (some? (.getByText screen "+5"))))
         (finally
           ((js/goog.object.get view "unmount")))))
     (let [rtl (js/require "@testing-library/react")
           render (.-render rtl)
-          sample {:id "e2"
-                  :timestamp "2026-09-10T12:00:00Z"
-                  :description "No stats"}
-          view (render ($ ui/entry-list-item {:entry sample}))]
+          screen (.-screen rtl)
+          view (render ($ ui/entry-gap-divider
+                          {:elapsed-label "3h"}))]
       (try
-        (is (nil? (.querySelector (.-container view) ".entry-stats")))
+        (let [container (.-container view)]
+          (is (some? (.getByText screen "3h")))
+          (is (nil? (.querySelector container ".entry-gap-sep"))))
         (finally
-          ((js/goog.object.get view "unmount")))))))
+          ((js/goog.object.get view "unmount"))))))))
 
 (deftest entries-list-view-rtl-test
   (testing "EntriesListView renders empty state without header or Add button"
@@ -630,11 +626,14 @@
         (let [food-btn (.closest (.getByText screen "food") "button")]
           (.click fire-event food-btn)
           (let [newer (.getByText screen "Newer food entry")
-                older (.getByText screen "Older food entry")]
+                older (.getByText screen "Older food entry")
+                divider (.querySelector (.-container view) ".entry-gap-divider")]
             (is (some? newer))
             (is (some? older))
-            (is (= 4 (.compareDocumentPosition newer older)))
-            (is (= 1 (count (.getAllByText screen "2d since previous")))))
+            (is (some? divider))
+            (is (= 4 (.compareDocumentPosition newer divider)))
+            (is (= 4 (.compareDocumentPosition divider older)))
+            (is (= 1 (count (.getAllByText screen "2d")))))
 
           (.click fire-event food-btn)
           (is (nil? (.queryByText screen "Newer food entry")))
@@ -1036,9 +1035,16 @@
                            :now-fn (fn [] "2026-09-02T12:00:00Z")
                            :tick-ms 60000}))]
       (try
-        (is (some? (.getByText screen "179 time-weighted avg")))
-        (is (some? (.getByText screen "-2/d avg change")))
-        (is (some? (.getByText screen "-2")))
+        (let [newer (.getByText screen "Next day")
+              older (.getByText screen "Morning")
+              divider (.querySelector (.-container view) ".entry-gap-divider")]
+          (is (some? divider))
+          (is (= 4 (.compareDocumentPosition newer divider)))
+          (is (= 4 (.compareDocumentPosition divider older)))
+          (is (some? (.getByText screen "179 time-weighted avg")))
+          (is (some? (.getByText screen "-2/d avg change")))
+          (is (some? (.getByText screen "1d")))
+          (is (some? (.getByText screen "-2"))))
         (finally
           ((js/goog.object.get view "unmount"))))))
 

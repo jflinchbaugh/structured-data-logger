@@ -683,11 +683,38 @@ input:focus, select:focus, textarea:focus {
   white-space: nowrap;
 }
 
-.entry-stats {
+.key-group-entries .entry-list-item:has(+ .entry-gap-divider) {
+  border-bottom: none;
+}
+
+.entry-gap-divider {
   display: flex;
-  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 4px;
+  margin: 2px 0;
+}
+
+.entry-gap-divider::before,
+.entry-gap-divider::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--border);
+}
+
+.entry-gap-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  background: var(--secondary-bg);
+  padding: 1px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.entry-gap-sep {
+  opacity: 0.6;
 }
 
 .entry-elapsed {
