@@ -95,3 +95,37 @@
            (get-in (db/datahike-config "") [:store :dbname])))
     (is (= "/custom/path"
            (get-in (db/datahike-config "/custom/path") [:store :dbname])))))
+
+(deftest gc-and-vacuum-test
+  (testing "gc! and vacuum! are safe no-ops on :memory backend"
+    (try
+      (db/connect! ":memory")
+      (is (nil? (db/gc!)))
+      (is (nil? (db/vacuum!)))
+      (finally
+        (db/disconnect!))))
+  (testing "gc-and-vacuum! runs on sqlite without error and preserves data"
+    (let [tmp-db (str "/tmp/dh-gc-test-" (java.util.UUID/randomUUID))]
+      (try
+        (db/connect! tmp-db)
+        (db/register-journal! "user-gc" "gc@example.com" "pw123")
+        (db/record-transactions!
+         "user-gc"
+         [{:op "put"
+           :entry {:id "e-gc-1"
+                   :timestamp "2026-10-31T12:00:00Z"
+                   :description "To keep"}}
+          {:op "put"
+           :entry {:id "e-gc-2"
+                   :timestamp "2026-10-31T12:01:00Z"
+                   :description "Second entry"}}])
+        (db/gc-and-vacuum!)
+        (is (db/journal-exists? "user-gc"))
+        (is (= ["e-gc-1" "e-gc-2"]
+               (mapv :id (:entries (db/get-journal "user-gc")))))
+        (finally
+          (db/disconnect!)
+          (doseq [suffix ["" "-wal" "-shm" "-journal"]]
+            (try
+              (io/delete-file (java.io.File. (str tmp-db suffix)) true)
+              (catch Exception _ nil))))))))

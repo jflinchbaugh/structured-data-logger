@@ -3,6 +3,7 @@
             [konserve-jdbc.core]
             [buddy.hashers :as hashers]
             [clojure.edn :as edn]
+            [clojure.java.io :as io]
             [clojure.string :as str]
             [taoensso.telemere :as tel]
             [tick.core :as t]))
@@ -113,6 +114,51 @@
        (reset! conn c)
        (init-schema! c)
        c))))
+
+(def sqlite-params
+  (str "journal_mode=WAL&synchronous=NORMAL&"
+       "journal_size_limit=67108864&busy_timeout=5000"))
+
+(defn sqlite-jdbc-url [dbname]
+  (str "jdbc:sqlite:" dbname "?" sqlite-params))
+
+(defn gc!
+  ([]
+   (gc! @conn))
+  ([connection]
+   (when (and connection
+              (not= :memory
+                    (get-in (d/db connection) [:config :store :backend])))
+     @(d/gc-storage connection (java.util.Date.) {:min-age-ms 0})
+     nil)))
+
+(defn vacuum!
+  ([]
+   (when-let [c @conn]
+     (vacuum! (get-in (d/db c) [:config]))))
+  ([config]
+   (when (= "sqlite" (get-in config [:store :dbtype]))
+     (when-let [dbname (get-in config [:store :dbname])]
+       (when (.exists (io/file dbname))
+         (try
+           (with-open [c (java.sql.DriverManager/getConnection
+                          (sqlite-jdbc-url dbname))
+                       stmt (.createStatement c)]
+             (.execute stmt "VACUUM;")
+             (.execute stmt "PRAGMA wal_checkpoint(TRUNCATE);")
+             nil)
+           (catch Throwable t
+             (tel/log!
+              {:level :error
+               :data {:msg "Failed to vacuum SQLite database"
+                      :dbname dbname}
+               :error t})
+             nil)))))))
+
+(defn gc-and-vacuum!
+  []
+  (gc!)
+  (vacuum!))
 
 (defn journal-exists?
   [id]

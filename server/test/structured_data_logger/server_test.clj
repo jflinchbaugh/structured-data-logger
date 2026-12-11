@@ -1,5 +1,6 @@
 (ns structured-data-logger.server-test
   (:require [clojure.test :refer [deftest is testing use-fixtures]]
+            [chime.core :as chime]
             [clojure.data.json :as json]
             [ring.mock.request :as mock]
             [structured-data-logger.db :as db]
@@ -182,4 +183,28 @@
       (is (= 1 (:last-tx-id body)))
       (is (= 1 (count (:entries body))))
       (is (= "e-curl-1" (-> body :entries first :id))))))
+
+(deftest gc-schedule-test
+  (testing "start-server! schedules gc-and-vacuum! and stop-server! closes it"
+    (let [scheduled (atom nil)
+          closed? (atom false)
+          gc-called (atom 0)]
+      (with-redefs [chime/chime-at
+                    (fn [times f _opts]
+                      (reset! scheduled {:times times :f f})
+                      (reify java.lang.AutoCloseable
+                        (close [_] (reset! closed? true))))
+                    db/gc-and-vacuum!
+                    (fn [] (swap! gc-called inc))]
+        (try
+          (sut/start-server! 0 ":memory")
+          (is (some? @scheduled))
+          (let [[t1 t2] (take 2 (:times @scheduled))]
+            (is (= sut/gc-interval
+                   (java.time.Duration/between t1 t2))))
+          ((:f @scheduled) (java.time.Instant/now))
+          (is (= 1 @gc-called))
+          (finally
+            (sut/stop-server!)))
+        (is @closed?)))))
 

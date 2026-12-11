@@ -11,6 +11,7 @@
             [taoensso.telemere :as tel]
             [clojure.data.json :as json]
             [clojure.string :as str]
+            [chime.core :as chime]
             [tick.core :as t]
             [structured-data-logger.db :as db]))
 
@@ -213,8 +214,37 @@
   [source]
   (db/load-db! source))
 
+(def gc-interval (t/of-hours 24))
+
+(defonce gc-schedule (atom nil))
+
+(defn stop-gc-schedule!
+  []
+  (when-let [s @gc-schedule]
+    (.close s)
+    (reset! gc-schedule nil)))
+
+(defn start-gc-schedule!
+  []
+  (stop-gc-schedule!)
+  (let [err-handler (fn [e]
+                      (tel/log!
+                       {:level :error
+                        :data {:msg "Scheduled GC/vacuum failure"}
+                        :error e})
+                      true)
+        sched (chime/chime-at
+               (chime/periodic-seq
+                (t/>> (t/now) gc-interval)
+                gc-interval)
+               (fn [_time]
+                 (db/gc-and-vacuum!))
+               {:error-handler err-handler})]
+    (reset! gc-schedule sched)))
+
 (defn stop-server!
   []
+  (stop-gc-schedule!)
   (disconnect-db!)
   (when-let [s @server]
     (s :timeout 100)
@@ -236,6 +266,7 @@
          :else
          (connect-db! ":memory"))
        (reset! server (hks/run-server #'app {:port port}))
+       (start-gc-schedule!)
        (tel/log! :info (format "Server started on port %d" port))
        (log-storage-summary! "Server startup storage summary"))
      "server already running")))
@@ -258,6 +289,15 @@
                      "/var/lib/datahike/journal.sqlite")]
       (connect-db! target)
       (load-db! *in*)
+      (disconnect-db!)
+      (System/exit 0))
+
+    "gc"
+    (let [target (or arg1
+                     (System/getenv "DATAHIKE_PATH")
+                     "/var/lib/datahike/journal.sqlite")]
+      (connect-db! target)
+      (db/gc-and-vacuum!)
       (disconnect-db!)
       (System/exit 0))
 
