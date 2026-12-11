@@ -534,3 +534,63 @@
       (is (= "put" (:op (nth ops 2))))
       (is (= e2 (select-keys (:entry (nth ops 2))
                              [:id :timestamp :description :data]))))))
+
+(deftest numeric-snapshot-stats-test
+  (testing "parse-numeric-value accepts finite numbers and numeric strings"
+    (is (= 180.0 (sut/parse-numeric-value 180)))
+    (is (= -2.5 (sut/parse-numeric-value -2.5)))
+    (is (= 180.5 (sut/parse-numeric-value "180.5")))
+    (is (= -3.0 (sut/parse-numeric-value " -3 ")))
+    (is (nil? (sut/parse-numeric-value "12px")))
+    (is (nil? (sut/parse-numeric-value "2026-09-01")))
+    (is (nil? (sut/parse-numeric-value "")))
+    (is (nil? (sut/parse-numeric-value nil)))
+    (is (nil? (sut/parse-numeric-value js/NaN)))
+    (is (nil? (sut/parse-numeric-value js/Infinity))))
+
+  (testing "entry-numeric-value extracts normalized key value"
+    (let [entry {:id "e1"
+                 :timestamp "2026-09-01T10:00:00Z"
+                 :data {:weight_lbs "180.5"
+                        :mood "good"}}]
+      (is (= 180.5 (sut/entry-numeric-value entry "weight-lbs")))
+      (is (= 180.5 (sut/entry-numeric-value entry :weight-lbs)))
+      (is (nil? (sut/entry-numeric-value entry "mood")))
+      (is (nil? (sut/entry-numeric-value entry "missing")))))
+
+  (testing "time-weighted-average computes trapezoidal average"
+    (let [e1 {:id "e1" :timestamp "2026-09-01T00:00:00Z"
+              :data {:hours 10}}
+          e2 {:id "e2" :timestamp "2026-09-01T01:00:00Z"
+              :data {:hours 10}}
+          e3 {:id "e3" :timestamp "2026-09-01T05:00:00Z"
+              :data {:hours 20}}
+          bad {:id "e4" :timestamp "2026-09-01T06:00:00Z"
+               :data {:hours "n/a"}}]
+      (is (nil? (sut/time-weighted-average [e1] :hours)))
+      (is (nil? (sut/time-weighted-average [e1 e1] :hours)))
+      (is (= 14.0 (sut/time-weighted-average [e3 e1 bad e2] :hours)))))
+
+  (testing "rate-of-change-per-second computes chronological slope"
+    (let [e1 {:id "e1" :timestamp "2026-09-01T00:00:00Z"
+              :data {:hours 10}}
+          e2 {:id "e2" :timestamp "2026-09-01T02:00:00Z"
+              :data {:hours 14}}]
+      (is (nil? (sut/rate-of-change-per-second [e1] :hours)))
+      (is (nil? (sut/rate-of-change-per-second [e1 e1] :hours)))
+      (is (< (js/Math.abs (- (/ 4 7200)
+                             (sut/rate-of-change-per-second [e2 e1] :hours)))
+             1e-9))))
+
+  (testing "formatting helpers for numbers, deltas, and rates"
+    (is (= "180" (sut/format-number 180.0)))
+    (is (= "180.5" (sut/format-number 180.5)))
+    (is (= "180.26" (sut/format-number 180.256)))
+    (is (= "0" (sut/format-number -0.0)))
+    (is (= "+2.5" (sut/format-signed-delta 2.5)))
+    (is (= "-1.2" (sut/format-signed-delta -1.2)))
+    (is (= "0" (sut/format-signed-delta 0)))
+    (is (= "-1.5/d" (sut/format-rate-of-change (/ -1.5 86400) 86400)))
+    (is (= "+2/h" (sut/format-rate-of-change (/ 2 3600) 3600)))
+    (is (= "+3/m" (sut/format-rate-of-change (/ 3 60) 60)))
+    (is (= "-0.5/s" (sut/format-rate-of-change -0.5 10)))))

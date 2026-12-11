@@ -981,3 +981,51 @@
               (set! (.-hash (.-location js/window)) ""))
             (when (exists? js/localStorage)
               (.clear js/localStorage)))))))))
+
+(deftest keys-view-numeric-stats-test
+  (testing "renders time-weighted avg, rate of change, and per-row deltas"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          entries [{:id "w1"
+                    :timestamp "2026-09-01T00:00:00Z"
+                    :description "Morning"
+                    :data {:weight 180}}
+                   {:id "w2"
+                    :timestamp "2026-09-02T00:00:00Z"
+                    :description "Next day"
+                    :data {:weight 178}}]
+          view (render ($ ui/entries-by-key-view
+                          {:entries entries
+                           :initial-expanded-key "weight"
+                           :now-fn (fn [] "2026-09-02T12:00:00Z")
+                           :tick-ms 60000}))]
+      (try
+        (is (some? (.getByText screen "179 time-weighted avg")))
+        (is (some? (.getByText screen "-2/d avg change")))
+        (is (some? (.getByText screen "-2")))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "omits numeric stats for non-numeric keys"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          entries [{:id "m1"
+                    :timestamp "2026-09-01T00:00:00Z"
+                    :description "First"
+                    :data {:mood "calm"}}
+                   {:id "m2"
+                    :timestamp "2026-09-02T00:00:00Z"
+                    :description "Second"
+                    :data {:mood "happy"}}]
+          view (render ($ ui/entries-by-key-view
+                          {:entries entries
+                           :initial-expanded-key "mood"
+                           :now-fn (fn [] "2026-09-02T12:00:00Z")
+                           :tick-ms 60000}))]
+      (try
+        (is (nil? (.queryByText screen #"time-weighted avg")))
+        (is (nil? (.queryByText screen #"avg change")))
+        (finally
+          ((js/goog.object.get view "unmount")))))))

@@ -770,7 +770,7 @@
         (set! (.-hash (.-location js/window)) h)))))
 
 (defnc entry-list-item
-  [{:keys [entry on-edit on-delete elapsed-label]}]
+  [{:keys [entry on-edit on-delete elapsed-label value-delta-label]}]
   (let [[confirming-delete? set-confirming-delete!] (hooks/use-state false)
         delete-btn-ref (hooks/use-ref nil)]
     (hooks/use-effect
@@ -793,7 +793,10 @@
                (d/span (core/format-local-datetime (:timestamp entry)))
                (when elapsed-label
                  (d/span {:class "entry-elapsed"}
-                         (str elapsed-label " since previous")))))
+                         (str elapsed-label " since previous")))
+               (when value-delta-label
+                 (d/span {:class "entry-elapsed"}
+                         value-delta-label))))
       (d/div {:class "entry-desc"} (:description entry))
       (when (seq (:data entry))
         (d/div
@@ -946,8 +949,21 @@
                                   (core/elapsed-seconds-between
                                    (:timestamp latest)
                                    now-ts))
-                     avg-secs (core/average-interval-seconds group-entries)]
-                 (when (or since-secs avg-secs)
+                     avg-secs (core/average-interval-seconds group-entries)
+                     tw-avg (core/time-weighted-average group-entries key)
+                     num-pts (core/numeric-series group-entries key)
+                     rate-per-sec (core/rate-of-change-per-second
+                                   group-entries
+                                   key)
+                     rate-span (when (>= (count num-pts) 2)
+                                 (core/elapsed-seconds-between
+                                  (:timestamp (first num-pts))
+                                  (:timestamp (last num-pts))))
+                     rate-label (when (and rate-per-sec rate-span (pos? rate-span))
+                                  (core/format-rate-of-change
+                                   rate-per-sec
+                                   rate-span))]
+                 (when (or since-secs avg-secs tw-avg rate-label)
                    (d/div
                     {:class "key-group-since-latest"}
                     (when since-secs
@@ -957,7 +973,14 @@
                     (when avg-secs
                       (d/span {:class "entry-elapsed"}
                               (str (core/format-elapsed-duration avg-secs)
-                                   " avg between entries"))))))
+                                   " avg between entries")))
+                    (when tw-avg
+                      (d/span {:class "entry-elapsed"}
+                              (str (core/format-number tw-avg)
+                                   " time-weighted avg")))
+                    (when rate-label
+                      (d/span {:class "entry-elapsed"}
+                              (str rate-label " avg change"))))))
                (for [[entry prev-entry]
                      (map vector
                           group-entries
@@ -967,11 +990,18 @@
                          (when-let [secs (core/elapsed-seconds-between
                                           (:timestamp prev-entry)
                                           (:timestamp entry))]
-                           (core/format-elapsed-duration secs)))]
+                           (core/format-elapsed-duration secs)))
+                       cur-val (core/entry-numeric-value entry key)
+                       prev-val (when prev-entry
+                                  (core/entry-numeric-value prev-entry key))
+                       value-delta
+                       (when (and (some? cur-val) (some? prev-val))
+                         (core/format-signed-delta (- cur-val prev-val)))]
                    ($ entry-list-item
                       {:key (str key "-" (:id entry))
                        :entry entry
                        :elapsed-label elapsed
+                       :value-delta-label value-delta
                        :on-edit on-edit
                        :on-delete on-delete}))))))))))
   ))

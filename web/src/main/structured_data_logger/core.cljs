@@ -646,3 +646,99 @@
                                                (:timestamp b)))
                     (map vector sorted (rest sorted)))]
     (average diffs)))
+
+(defn parse-numeric-value
+  "Parses a finite number from a number or numeric string, or returns nil."
+  [v]
+  (cond
+    (number? v)
+    (when (js/Number.isFinite v) (double v))
+
+    (string? v)
+    (let [s (str/trim v)]
+      (when (and (not (str/blank? s))
+                 (re-matches #"^[+-]?(?:\d+\.?\d*|\.\d+)$" s))
+        (let [n (js/Number s)]
+          (when (js/Number.isFinite n) n))))
+
+    :else nil))
+
+(defn entry-numeric-value
+  "Returns the parsed numeric value for normalized key k in entry, or nil."
+  [entry k]
+  (let [target (to-kebab-case (if (keyword? k) (name k) (str k)))]
+    (some (fn [[ek ev]]
+            (when (= (to-kebab-case (name ek)) target)
+              (parse-numeric-value ev)))
+          (:data entry))))
+
+(defn numeric-series
+  "Returns valid entries with numeric values for k, sorted ascending."
+  [entries k]
+  (->> (or entries [])
+       (filter valid-entry?)
+       (sort-by :timestamp)
+       (keep (fn [e]
+               (when-let [v (entry-numeric-value e k)]
+                 {:timestamp (:timestamp e) :value v})))
+       vec))
+
+(defn time-weighted-average
+  "Computes trapezoidal time-weighted average for numeric values of k."
+  [entries k]
+  (let [pts (numeric-series entries k)]
+    (when (>= (count pts) 2)
+      (let [{:keys [area total-dt]}
+            (reduce (fn [{:keys [area total-dt]} [a b]]
+                      (if-let [dt (elapsed-seconds-between
+                                   (:timestamp a)
+                                   (:timestamp b))]
+                        (if (pos? dt)
+                          {:area (+ area (* 0.5 (+ (:value a) (:value b)) dt))
+                           :total-dt (+ total-dt dt)}
+                          {:area area :total-dt total-dt})
+                        {:area area :total-dt total-dt}))
+                    {:area 0.0 :total-dt 0.0}
+                    (map vector pts (rest pts)))]
+        (when (pos? total-dt)
+          (/ area total-dt))))))
+
+(defn rate-of-change-per-second
+  "Computes overall rate of change per second from first to last numeric entry."
+  [entries k]
+  (let [pts (numeric-series entries k)]
+    (when (>= (count pts) 2)
+      (let [first-pt (first pts)
+            last-pt (last pts)
+            dt (elapsed-seconds-between (:timestamp first-pt)
+                                        (:timestamp last-pt))]
+        (when (and dt (pos? dt))
+          (/ (- (:value last-pt) (:value first-pt)) dt))))))
+
+(defn format-number
+  "Formats a number with up to 2 decimal places, stripping trailing zeros."
+  [n]
+  (let [rounded (/ (js/Math.round (* n 100)) 100)
+        clean (if (zero? rounded) 0 rounded)]
+    (-> (.toFixed clean 2)
+        (str/replace #"(\.\d*?[1-9])0+$" "$1")
+        (str/replace #"\.0+$" ""))))
+
+(defn format-signed-delta
+  "Formats a numeric difference with an explicit + or - sign (0 has no sign)."
+  [n]
+  (let [s (format-number n)]
+    (cond
+      (= s "0") "0"
+      (str/starts-with? s "-") s
+      :else (str "+" s))))
+
+(defn format-rate-of-change
+  "Formats rate-per-sec scaled to /d, /h, /m, or /s based on span-seconds."
+  [rate-per-sec span-seconds]
+  (let [[unit mult] (cond
+                      (>= span-seconds 86400) ["/d" 86400]
+                      (>= span-seconds 3600) ["/h" 3600]
+                      (>= span-seconds 60) ["/m" 60]
+                      :else ["/s" 1])]
+    (str (format-signed-delta (* rate-per-sec mult)) unit)))
