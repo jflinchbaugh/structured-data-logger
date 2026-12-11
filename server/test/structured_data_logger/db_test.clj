@@ -123,6 +123,19 @@
         (is (db/journal-exists? "user-gc"))
         (is (= ["e-gc-1" "e-gc-2"]
                (mapv :id (:entries (db/get-journal "user-gc")))))
+        (db/disconnect!)
+        (db/connect! tmp-db)
+        (is (db/journal-exists? "user-gc"))
+        (is (= ["e-gc-1" "e-gc-2"]
+               (mapv :id (:entries (db/get-journal "user-gc")))))
+        (db/record-transactions!
+         "user-gc"
+         [{:op "put"
+           :entry {:id "e-gc-3"
+                   :timestamp "2026-10-31T12:02:00Z"
+                   :description "After GC"}}])
+        (is (= ["e-gc-1" "e-gc-2" "e-gc-3"]
+               (mapv :id (:entries (db/get-journal "user-gc")))))
         (finally
           (db/disconnect!)
           (doseq [suffix ["" "-wal" "-shm" "-journal"]]

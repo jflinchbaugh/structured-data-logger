@@ -238,7 +238,9 @@
                 (t/>> (t/now) gc-interval)
                 gc-interval)
                (fn [_time]
-                 (db/gc-and-vacuum!))
+                 (tel/log! :info "Running scheduled GC/vacuum")
+                 (db/gc-and-vacuum!)
+                 (tel/log! :info "Scheduled GC/vacuum complete"))
                {:error-handler err-handler})]
     (reset! gc-schedule sched)))
 
