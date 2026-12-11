@@ -214,7 +214,7 @@
   [source]
   (db/load-db! source))
 
-(def gc-interval (t/of-hours 24))
+(def gc-interval (t/of-minutes 5))
 
 (defonce gc-schedule (atom nil))
 
