@@ -148,6 +148,41 @@
         (.click fire-event (.getByText screen "Really?"))
         (is (= sample @deleted))
         (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "EntryListItem renders stats on a separate line below date"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          sample {:id "e1"
+                  :timestamp "2026-09-10T12:00:00Z"
+                  :description "Morning run"
+                  :data {:miles 3.5}}
+          view (render ($ ui/entry-list-item
+                          {:entry sample
+                           :elapsed-label "2d"
+                           :value-delta-label "+5"}))]
+      (try
+        (let [container (.-container view)
+              header (.querySelector container ".entry-header")
+              stats (.querySelector container ".entry-stats")]
+          (is (some? header))
+          (is (nil? (.querySelector header ".entry-elapsed")))
+          (is (some? stats))
+          (is (= 4 (.compareDocumentPosition header stats)))
+          (is (some? (.getByText screen "2d since previous")))
+          (is (some? (.getByText screen "+5"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          sample {:id "e2"
+                  :timestamp "2026-09-10T12:00:00Z"
+                  :description "No stats"}
+          view (render ($ ui/entry-list-item {:entry sample}))]
+      (try
+        (is (nil? (.querySelector (.-container view) ".entry-stats")))
+        (finally
           ((js/goog.object.get view "unmount")))))))
 
 (deftest entries-list-view-rtl-test

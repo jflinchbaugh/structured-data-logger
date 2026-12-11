@@ -674,7 +674,7 @@ input:focus, select:focus, textarea:focus {
   text-align: left;
 }
 
-.key-group-header:hover {
+.key-group-header-row:hover {
   background: var(--subtle-hover-bg);
 }
 
@@ -683,11 +683,11 @@ input:focus, select:focus, textarea:focus {
   white-space: nowrap;
 }
 
-.entry-meta {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
+.entry-stats {
+  display: flex;
   flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 4px;
 }
 
 .entry-elapsed {

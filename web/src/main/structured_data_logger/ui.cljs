@@ -789,14 +789,16 @@
       {:class "entry-content"}
       (d/div
        {:class "entry-header"}
-       (d/span {:class "entry-meta"}
-               (d/span (core/format-local-datetime (:timestamp entry)))
-               (when elapsed-label
-                 (d/span {:class "entry-elapsed"}
-                         (str elapsed-label " since previous")))
-               (when value-delta-label
-                 (d/span {:class "entry-elapsed"}
-                         value-delta-label))))
+       (d/span (core/format-local-datetime (:timestamp entry))))
+      (when (or elapsed-label value-delta-label)
+        (d/div
+         {:class "entry-stats"}
+         (when elapsed-label
+           (d/span {:class "entry-elapsed"}
+                   (str elapsed-label " since previous")))
+         (when value-delta-label
+           (d/span {:class "entry-elapsed"}
+                   value-delta-label))))
       (d/div {:class "entry-desc"} (:description entry))
       (when (seq (:data entry))
         (d/div
