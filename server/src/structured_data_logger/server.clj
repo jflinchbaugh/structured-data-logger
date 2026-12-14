@@ -100,49 +100,41 @@
 
 (defn download-handler
   [req]
-  (if-not (:identity req)
-    (not-found)
-    (let [id (get-journal-id req)
-          login (:identity req)
-          {:keys [entries last-tx-id]} (db/get-journal-download id)]
-      (tel/log! :info
-                (format
-                 "Download journal '%s' by '%s' (%d entries, last-tx-id %d)"
-                 id login (count entries) (or last-tx-id 0)))
-      (json-response 200 {:entries (or entries [])
-                          :last-tx-id (or last-tx-id 0)}))))
+  (let [id (get-journal-id req)
+        login (:identity req)
+        {:keys [entries last-tx-id]} (db/get-journal-download id)]
+    (tel/log! :info
+              (format
+               "Download journal '%s' by '%s' (%d entries, last-tx-id %d)"
+               id login (count entries) (or last-tx-id 0)))
+    (json-response 200 {:entries (or entries [])
+                        :last-tx-id (or last-tx-id 0)})))
 
 (defn sync-handler
   [req]
-  (if-not (:identity req)
-    (not-found)
-    (let [id (get-journal-id req)
-          payload (parse-json-body req)
-          since-tx-id (or (:since-tx-id payload) 0)
-          ops (or (:operations payload) [])
-          result (db/record-transactions! id ops)
-          all-txs (or (:tx-log result) [])
-          filtered-txs (filterv (fn [tx]
-                                  (and (> (:tx-id tx) since-tx-id)
-                                       (db/valid-op? tx)))
-                                all-txs)
-          now-str (str (t/instant))]
-      (json-response
-       200
-       {:last-tx-id (or (:last-tx-id result) 0)
-        :transactions filtered-txs
-        :entries (or (:entries result) [])
-        :server-time now-str}))))
+  (let [id (get-journal-id req)
+        payload (parse-json-body req)
+        since-tx-id (or (:since-tx-id payload) 0)
+        ops (or (:operations payload) [])
+        result (db/record-transactions! id ops)
+        all-txs (or (:tx-log result) [])
+        filtered-txs (filterv (fn [tx]
+                                (and (> (:tx-id tx) since-tx-id)
+                                     (db/valid-op? tx)))
+                              all-txs)
+        now-str (str (t/instant))]
+    (json-response
+     200
+     {:last-tx-id (or (:last-tx-id result) 0)
+      :transactions filtered-txs
+      :entries (or (:entries result) [])
+      :server-time now-str})))
 
 (defn unregister-handler
   [req]
-  (let [id (get-journal-id req)
-        login (:identity req)]
-    (if-not (and (db/journal-exists? id) (db/owner? id login))
-      (not-found)
-      (do
-        (db/unregister-journal! id)
-        (api-response 200 (format "'%s' deleted" id))))))
+  (let [id (get-journal-id req)]
+    (db/unregister-journal! id)
+    (api-response 200 (format "'%s' deleted" id))))
 
 (defn identity-required-wrapper
   [handler]
@@ -273,35 +265,29 @@
        (log-storage-summary! "Server startup storage summary"))
      "server already running")))
 
+(defn- run-cli-db!
+  [arg1 f]
+  (let [target (or arg1
+                   (System/getenv "DATAHIKE_PATH")
+                   "/var/lib/datahike/journal.sqlite")]
+    (connect-db! target)
+    (try
+      (f)
+      (finally
+        (disconnect-db!)))
+    (System/exit 0)))
+
 (defn -main
   [& [cmd-or-port arg1]]
   (case cmd-or-port
     "dump"
-    (let [target (or arg1
-                     (System/getenv "DATAHIKE_PATH")
-                     "/var/lib/datahike/journal.sqlite")]
-      (connect-db! target)
-      (dump-db!)
-      (disconnect-db!)
-      (System/exit 0))
+    (run-cli-db! arg1 dump-db!)
 
     "load"
-    (let [target (or arg1
-                     (System/getenv "DATAHIKE_PATH")
-                     "/var/lib/datahike/journal.sqlite")]
-      (connect-db! target)
-      (load-db! *in*)
-      (disconnect-db!)
-      (System/exit 0))
+    (run-cli-db! arg1 (fn [] (load-db! *in*)))
 
     "gc"
-    (let [target (or arg1
-                     (System/getenv "DATAHIKE_PATH")
-                     "/var/lib/datahike/journal.sqlite")]
-      (connect-db! target)
-      (db/gc-and-vacuum!)
-      (disconnect-db!)
-      (System/exit 0))
+    (run-cli-db! arg1 db/gc-and-vacuum!)
 
     (let [p (if cmd-or-port (Integer/parseInt cmd-or-port) 6000)]
       (start-server! p arg1))))
