@@ -291,7 +291,11 @@
     "recount"
     (run-cli-db! arg1 db/recount!)
 
-    (let [p (if cmd-or-port (Integer/parseInt cmd-or-port) 6000)]
+    (let [p (Integer/parseInt
+             (or cmd-or-port
+                 (System/getenv "PORT")
+                 (System/getenv "port")
+                 "6000"))]
       (start-server! p arg1))))
 
 (comment

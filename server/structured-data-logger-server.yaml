@@ -12,7 +12,7 @@ spec:
           hostIp: 127.0.0.1
           hostPort: 6000
       env:
-        - name: port
+        - name: PORT
           value: "6000"
         - name: DATAHIKE_PATH
           value: "/var/lib/datahike/journal.sqlite"
