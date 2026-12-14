@@ -627,12 +627,15 @@
           (.click fire-event food-btn)
           (let [newer (.getByText screen "Newer food entry")
                 older (.getByText screen "Older food entry")
-                divider (.querySelector (.-container view) ".entry-gap-divider")]
+                dividers (array-seq
+                          (.querySelectorAll (.-container view)
+                                             ".entry-gap-divider"))]
             (is (some? newer))
             (is (some? older))
-            (is (some? divider))
-            (is (= 4 (.compareDocumentPosition newer divider)))
-            (is (= 4 (.compareDocumentPosition divider older)))
+            (is (= 2 (count dividers)))
+            (is (= 4 (.compareDocumentPosition (first dividers) newer)))
+            (is (= 4 (.compareDocumentPosition newer (second dividers))))
+            (is (= 4 (.compareDocumentPosition (second dividers) older)))
             (is (= 1 (count (.getAllByText screen "2d")))))
 
           (.click fire-event food-btn)
@@ -690,6 +693,8 @@
           (let [since-el (.getByText screen "5s since most recent")
                 newer (.getByText screen "Newer food entry")]
             (is (some? since-el))
+            (is (some? (.closest since-el ".entry-gap-divider")))
+            (is (nil? (.closest since-el ".key-group-since-latest")))
             (is (= 4 (.compareDocumentPosition since-el newer))))
           (reset! now-atom "2026-09-03T10:00:15Z")
           (js/setTimeout
@@ -1037,10 +1042,13 @@
       (try
         (let [newer (.getByText screen "Next day")
               older (.getByText screen "Morning")
-              divider (.querySelector (.-container view) ".entry-gap-divider")]
-          (is (some? divider))
-          (is (= 4 (.compareDocumentPosition newer divider)))
-          (is (= 4 (.compareDocumentPosition divider older)))
+              dividers (array-seq
+                        (.querySelectorAll (.-container view)
+                                           ".entry-gap-divider"))]
+          (is (= 2 (count dividers)))
+          (is (= 4 (.compareDocumentPosition (first dividers) newer)))
+          (is (= 4 (.compareDocumentPosition newer (second dividers))))
+          (is (= 4 (.compareDocumentPosition (second dividers) older)))
           (is (some? (.getByText screen "179 time-weighted avg")))
           (is (some? (.getByText screen "-2/d avg change")))
           (is (some? (.getByText screen "1d")))

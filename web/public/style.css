@@ -756,6 +756,10 @@ input:focus, select:focus, textarea:focus {
   border-bottom: 1px solid var(--border);
 }
 
+.key-group-since-latest:has(+ .entry-gap-divider) {
+  border-bottom: none;
+}
+
 @media (max-width: 480px) {
   .app-container {
     padding: 10px;

@@ -948,34 +948,32 @@
                (d/span {:class "key-group-name"} key))
               (d/span {:class "badge"} (str (count group-entries)))))
             (when expanded?
-              (d/div
-               {:class "key-group-entries"}
-               (let [latest (first group-entries)
-                     since-secs (when latest
-                                  (core/elapsed-seconds-between
-                                   (:timestamp latest)
-                                   now-ts))
-                     avg-secs (core/average-interval-seconds group-entries)
-                     tw-avg (core/time-weighted-average group-entries key)
-                     num-pts (core/numeric-series group-entries key)
-                     rate-per-sec (core/rate-of-change-per-second
-                                   group-entries
-                                   key)
-                     rate-span (when (>= (count num-pts) 2)
+              (let [latest (first group-entries)
+                    since-secs (when latest
                                  (core/elapsed-seconds-between
-                                  (:timestamp (first num-pts))
-                                  (:timestamp (last num-pts))))
-                     rate-label (when (and rate-per-sec rate-span (pos? rate-span))
-                                  (core/format-rate-of-change
-                                   rate-per-sec
-                                   rate-span))]
-                 (when (or since-secs avg-secs tw-avg rate-label)
+                                  (:timestamp latest)
+                                  now-ts))
+                    avg-secs (core/average-interval-seconds group-entries)
+                    tw-avg (core/time-weighted-average group-entries key)
+                    num-pts (core/numeric-series group-entries key)
+                    rate-per-sec (core/rate-of-change-per-second
+                                  group-entries
+                                  key)
+                    rate-span (when (>= (count num-pts) 2)
+                                (core/elapsed-seconds-between
+                                 (:timestamp (first num-pts))
+                                 (:timestamp (last num-pts))))
+                    rate-label (when (and rate-per-sec
+                                          rate-span
+                                          (pos? rate-span))
+                                 (core/format-rate-of-change
+                                  rate-per-sec
+                                  rate-span))]
+                (d/div
+                 {:class "key-group-entries"}
+                 (when (or avg-secs tw-avg rate-label)
                    (d/div
                     {:class "key-group-since-latest"}
-                    (when since-secs
-                      (d/span {:class "entry-elapsed"}
-                              (str (core/format-elapsed-duration since-secs)
-                                   " since most recent")))
                     (when avg-secs
                       (d/span {:class "entry-elapsed"}
                               (str (core/format-elapsed-duration avg-secs)
@@ -986,8 +984,14 @@
                                    " time-weighted avg")))
                     (when rate-label
                       (d/span {:class "entry-elapsed"}
-                              (str rate-label " avg change"))))))
-               (mapcat
+                              (str rate-label " avg change")))))
+                 (when since-secs
+                   ($ entry-gap-divider
+                      {:key (str key "-since-latest")
+                       :elapsed-label
+                       (str (core/format-elapsed-duration since-secs)
+                            " since most recent")}))
+                 (mapcat
                 (fn [[entry prev-entry]]
                   (let [elapsed
                         (when prev-entry
@@ -1015,7 +1019,7 @@
                       [item])))
                 (map vector
                      group-entries
-                     (concat (rest group-entries) [nil]))))))))))
+                     (concat (rest group-entries) [nil])))))))))))
   ))
 
 (defnc app-root []
