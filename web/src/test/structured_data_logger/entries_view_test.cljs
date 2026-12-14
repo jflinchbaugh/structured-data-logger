@@ -537,6 +537,10 @@
         (is (some? (.getByText screen "max +2")))
         (is (some? (.getByText screen "latest -3")))
         (is (some? (.querySelector (.-container view) ".sparkline-zero")))
+        (.click fire-event (.querySelector (.-container view) ".sparkline-svg"))
+        (is (some? (.getByText screen "latest 179")))
+        (.click fire-event (.querySelector (.-container view) ".sparkline-svg"))
+        (is (some? (.getByText screen "latest -3")))
         (finally
           ((js/goog.object.get view "unmount")))))
 

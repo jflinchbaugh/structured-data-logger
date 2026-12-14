@@ -829,6 +829,10 @@ input:focus, select:focus, textarea:focus {
   display: block;
 }
 
+.sparkline-svg-clickable {
+  cursor: pointer;
+}
+
 .sparkline-line {
   fill: none;
   stroke: var(--primary, #2563eb);

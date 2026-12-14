@@ -225,7 +225,11 @@
                   core/format-number)
             min-s (fmt (:min data))
             max-s (fmt (:max data))
-            latest-s (fmt (:latest data))]
+            latest-s (fmt (:latest data))
+            toggle-mode (fn []
+                          (when can-delta?
+                            (set-mode
+                             (if (= eff-mode :delta) :values :delta))))]
         (d/div
          {:class "sparkline"
           :role "img"
@@ -253,9 +257,12 @@
               :on-click (fn [] (set-mode :delta))}
              "Delta")))
          (d/svg
-          {:class "sparkline-svg"
+          {:class (str "sparkline-svg"
+                       (when can-delta? " sparkline-svg-clickable"))
            :viewBox "0 0 240 44"
-           :preserveAspectRatio "none"}
+           :preserveAspectRatio "none"
+           :title (when can-delta? "Click to toggle Values / Delta")
+           :on-click toggle-mode}
           (when (and (= eff-mode :delta) (some? (:zero-y data)))
             (d/line {:class "sparkline-zero"
                      :x1 0
