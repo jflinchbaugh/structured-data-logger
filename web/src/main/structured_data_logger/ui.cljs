@@ -252,29 +252,48 @@
           (= input-type "insertReplacementText")) true
       :else false)))
 
-(defnc entry-kv-row
-  [{:keys [idx item all-entries navigator-obj on-change on-remove]}]
-  (let [row-vals (if (str/blank? (:key item))
-                   []
-                   (core/all-known-values all-entries (:key item)))
-        dl-id (str "row-vals-dl-" idx)
-        val-input-ref (hooks/use-ref nil)
-        [locating? set-locating?] (hooks/use-state false)
-        handle-get-gps
+(defn- make-datalist-focus-handler
+  "Returns an :on-input handler that focuses val-input-ref when a known key
+   is selected from a datalist."
+  [all-entries val-input-ref]
+  (fn [e]
+    (let [v (core/format-key-input (.. e -target -value))
+          known? (contains? (set (core/all-known-keys all-entries)) v)]
+      (when (and (datalist-selection-event? e)
+                 (not (str/blank? v))
+                 known?
+                 (.-current val-input-ref))
+        (.focus (.-current val-input-ref))))))
+
+(defnc gps-button [{:keys [navigator-obj on-coords]}]
+  (let [[locating? set-locating?] (hooks/use-state false)
+        handle-click
         (fn []
           (set-locating? true)
           (get-browser-geolocation
            navigator-obj
            (fn [coords-str]
              (set-locating? false)
-             (when (str/blank? (:key item))
-               (on-change idx :key "location"))
-             (on-change idx :val coords-str))
+             (when on-coords (on-coords coords-str)))
            (fn [err-msg]
              (set-locating? false)
              (if (exists? js/alert)
                (js/alert (str "GPS error: " err-msg))
                (tel/log! :warn (str "GPS error: " err-msg))))))]
+    (d/button {:type "button"
+               :class "btn btn-secondary btn-small btn-gps"
+               :title "Use current GPS location"
+               :disabled locating?
+               :on-click handle-click}
+              (if locating? "..." gps-symbol))))
+
+(defnc entry-kv-row
+  [{:keys [idx item all-entries navigator-obj on-change on-remove]}]
+  (let [row-vals (if (str/blank? (:key item))
+                   []
+                   (core/all-known-values all-entries (:key item)))
+        dl-id (str "row-vals-dl-" idx)
+        val-input-ref (hooks/use-ref nil)]
     (d/div
      {:class "kv-pair"}
      (d/input {:value (:key item)
@@ -287,17 +306,8 @@
                (fn [e]
                  (let [v (core/format-key-input (.. e -target -value))]
                    (on-change idx :key v)))
-               :on-input
-               (fn [e]
-                 (let [v (core/format-key-input (.. e -target -value))
-                       known? (contains?
-                               (set (core/all-known-keys all-entries))
-                               v)]
-                   (when (and (datalist-selection-event? e)
-                              (not (str/blank? v))
-                              known?
-                              (.-current val-input-ref))
-                     (.focus (.-current val-input-ref)))))})
+               :on-input (make-datalist-focus-handler
+                          all-entries val-input-ref)})
      (d/input {:ref val-input-ref
                :value (:val item)
                :placeholder "Value"
@@ -310,12 +320,12 @@
       {:id dl-id}
       (for [v row-vals]
         (d/option {:key (str "rv-" idx "-" v) :value v})))
-     (d/button {:type "button"
-                :class "btn btn-secondary btn-small btn-gps"
-                :title "Use current GPS location"
-                :disabled locating?
-                :on-click handle-get-gps}
-               (if locating? "..." gps-symbol))
+     ($ gps-button
+        {:navigator-obj navigator-obj
+         :on-coords (fn [coords-str]
+                      (when (str/blank? (:key item))
+                        (on-change idx :key "location"))
+                      (on-change idx :val coords-str))})
      (d/button {:type "button"
                 :class "btn btn-danger btn-small"
                 :on-click #(on-remove idx)}
@@ -348,23 +358,7 @@
         _ (hooks/use-effect
            [auto-focus-val?]
            (when auto-focus-val?
-             (focus-val-input)))
-        [locating? set-locating?] (hooks/use-state false)
-        handle-get-gps
-        (fn []
-          (set-locating? true)
-          (get-browser-geolocation
-           navigator-obj
-           (fn [coords-str]
-             (set-locating? false)
-             (when (str/blank? new-key-name)
-               (set-new-key-name "location"))
-             (set-new-key-val coords-str))
-           (fn [err-msg]
-             (set-locating? false)
-             (if (exists? js/alert)
-               (js/alert (str "GPS error: " err-msg))
-               (tel/log! :warn (str "GPS error: " err-msg))))))]
+             (focus-val-input)))]
     (d/div
      {:class "form-group add-field-group"}
      (d/label "Add Field")
@@ -379,30 +373,20 @@
                 :on-change (fn [e]
                              (set-new-key-name
                               (core/format-key-input (.. e -target -value))))
-                :on-input
-                (fn [e]
-                  (let [v (core/format-key-input (.. e -target -value))
-                        known? (contains?
-                                (set (core/all-known-keys all-entries))
-                                v)]
-                    (when (and (datalist-selection-event? e)
-                               (not (str/blank? v))
-                               known?
-                               (.-current val-input-ref))
-                      (.focus (.-current val-input-ref)))))})
+                :on-input (make-datalist-focus-handler
+                           all-entries val-input-ref)})
       (d/input {:ref val-input-ref
                 :placeholder "Value (numeric, text)"
                 :value new-key-val
                 :list "new-key-values-datalist"
                 :on-change (fn [e]
                              (set-new-key-val (.. e -target -value)))})
-      (d/button
-       {:type "button"
-        :class "btn btn-secondary btn-small btn-gps"
-        :title "Use current GPS location"
-        :disabled locating?
-        :on-click handle-get-gps}
-       (if locating? "..." gps-symbol))
+      ($ gps-button
+         {:navigator-obj navigator-obj
+          :on-coords (fn [coords-str]
+                       (when (str/blank? new-key-name)
+                         (set-new-key-name "location"))
+                       (set-new-key-val coords-str))})
       (d/button
        {:class "btn btn-secondary"
         :on-click on-add}
@@ -1195,6 +1179,12 @@
             (set-active-tab tab)
             (set-window-hash! tab))
 
+          edit-entry!
+          (fn [entry]
+            (set-editing-entry entry)
+            (set-initial-new-key nil)
+            (navigate-to! :new))
+
           delete-entry!
           (fn [entry]
             (let [clean-entries (filterv core/valid-entry? (or entries []))
@@ -1331,20 +1321,14 @@
          :entries
          ($ entries-list-view
             {:entries entries
-             :on-edit (fn [entry]
-                        (set-editing-entry entry)
-                        (set-initial-new-key nil)
-                        (navigate-to! :new))
+             :on-edit edit-entry!
              :on-delete delete-entry!})
 
          :keys
          ($ entries-by-key-view
             {:entries entries
              :initial-expanded-key expanded-key-on-return
-             :on-edit (fn [entry]
-                        (set-editing-entry entry)
-                        (set-initial-new-key nil)
-                        (navigate-to! :new))
+             :on-edit edit-entry!
              :on-add-for-key (fn [k]
                                (set-editing-entry nil)
                                (set-expanded-key-on-return nil)
