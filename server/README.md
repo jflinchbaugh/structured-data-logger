@@ -140,9 +140,10 @@ podman kube down structured-data-logger-server.yaml
 
 ### 3. Backup and Restore (Dump & Load)
 
-The server jar includes built-in `dump` and `load` commands, and the
-container image provides `/usr/local/bin/dump-db` and
-`/usr/local/bin/load-db` for streaming backup/restore to/from EDN format.
+The server jar includes built-in CLI commands (`dump`, `load`, `gc`,
+`recount`), and the container entrypoint forwards any arguments directly
+to the server jar. The database path argument is optional and defaults
+to `DATAHIKE_PATH` or `/var/lib/datahike/journal.sqlite`.
 
 #### Dump Database to EDN
 
@@ -155,7 +156,7 @@ java -jar target/structured-data-logger-server-standalone.jar \
 podman run --rm \
   -v structured-data-logger-datahike-data:/var/lib/datahike \
   localhost/structured-data-logger-server:latest \
-  dump-db /var/lib/datahike/journal.sqlite > backup.edn
+  dump > backup.edn
 ```
 
 #### Load / Restore Database from EDN
@@ -169,7 +170,7 @@ java -jar target/structured-data-logger-server-standalone.jar \
 podman run --rm -i \
   -v structured-data-logger-datahike-data:/var/lib/datahike \
   localhost/structured-data-logger-server:latest \
-  load-db /var/lib/datahike/journal.sqlite < backup.edn
+  load < backup.edn
 ```
 
 #### Recount Index Branch Counts
@@ -183,7 +184,7 @@ java -jar target/structured-data-logger-server-standalone.jar \
 podman run --rm \
   -v structured-data-logger-datahike-data:/var/lib/datahike \
   localhost/structured-data-logger-server:latest \
-  recount-db /var/lib/datahike/journal.sqlite
+  recount
 ```
 
 #### Merging New Data into an Existing Journal
