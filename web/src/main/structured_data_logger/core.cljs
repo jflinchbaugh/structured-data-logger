@@ -777,6 +777,71 @@
   ([entries k]
    (rate-of-change-per-second (numeric-series entries k))))
 
+(defn numeric-deltas
+  "Returns a vector of {:timestamp :value} consecutive deltas from pts."
+  [pts]
+  (if (< (count pts) 2)
+    []
+    (mapv (fn [[a b]]
+            {:timestamp (:timestamp b)
+             :value (- (:value b) (:value a))})
+          (map vector pts (rest pts)))))
+
+(defn monotonic-counter?
+  "Returns true when pts has 3+ entries, all deltas >= 0, and at least one > 0."
+  [pts]
+  (let [deltas (map :value (numeric-deltas pts))]
+    (boolean
+     (and (>= (count pts) 3)
+          (every? (fn [d] (>= d 0)) deltas)
+          (some pos? deltas)))))
+
+(defn sparkline-points
+  "Maps a numeric-series to {:points [{:x :y :timestamp :value}] :min :max
+   :latest} within width x height with padding, or nil if < 2 valid points."
+  [pts width height pad]
+  (let [valid (keep (fn [pt]
+                      (let [t (.getTime (js/Date. (str (:timestamp pt))))
+                            v (:value pt)]
+                        (when (and (not (js/Number.isNaN t))
+                                   (number? v))
+                          (assoc pt :t t))))
+                    (or pts []))]
+    (when (>= (count valid) 2)
+      (let [ts (map :t valid)
+            vs (map :value valid)
+            min-t (apply min ts)
+            max-t (apply max ts)
+            min-v (apply min vs)
+            max-v (apply max vs)
+            dt (- max-t min-t)
+            dv (- max-v min-v)
+            inner-w (- width (* 2 pad))
+            inner-h (- height (* 2 pad))
+            n (count valid)
+            mapped (map-indexed
+                    (fn [idx pt]
+                      (let [x (if (pos? dt)
+                                (+ pad (* inner-w (/ (- (:t pt) min-t) dt)))
+                                (+ pad (* inner-w (/ idx (dec n)))))
+                            y (if (pos? dv)
+                                (- (- height pad)
+                                   (* inner-h (/ (- (:value pt) min-v) dv)))
+                                (/ height 2.0))]
+                        {:x x
+                         :y y
+                         :timestamp (:timestamp pt)
+                         :value (:value pt)}))
+                    valid)]
+        {:points (vec mapped)
+         :min min-v
+         :max max-v
+         :latest (:value (last valid))
+         :zero-y (when (and (<= min-v 0) (>= max-v 0))
+                   (if (pos? dv)
+                     (- (- height pad) (* inner-h (/ (- 0 min-v) dv)))
+                     (/ height 2.0)))}))))
+
 (defn format-number
   "Formats a number with up to 2 decimal places, stripping trailing zeros."
   [n]

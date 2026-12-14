@@ -641,3 +641,69 @@
     (is (= "+2/h" (sut/format-rate-of-change (/ 2 3600) 3600)))
     (is (= "+3/m" (sut/format-rate-of-change (/ 3 60) 60)))
     (is (= "-0.5/s" (sut/format-rate-of-change -0.5 10)))))
+
+(deftest sparkline-points-test
+  (testing "returns nil when fewer than 2 valid points"
+    (is (nil? (sut/sparkline-points nil 240 44 4)))
+    (is (nil? (sut/sparkline-points
+               [{:timestamp "2026-09-01T00:00:00Z" :value 10}]
+               240 44 4))))
+
+  (testing "maps time-scaled x/y coordinates and min/max/latest"
+    (let [res (sut/sparkline-points
+               [{:timestamp "2026-09-01T00:00:00Z" :value 100}
+                {:timestamp "2026-09-02T00:00:00Z" :value 150}
+                {:timestamp "2026-09-03T00:00:00Z" :value 200}]
+               240 44 4)]
+      (is (= 100 (:min res)))
+      (is (= 200 (:max res)))
+      (is (= 200 (:latest res)))
+      (is (= [4.0 120.0 236.0] (mapv :x (:points res))))
+      (is (= [40.0 22.0 4.0] (mapv :y (:points res))))))
+
+  (testing "centers y when all values are equal"
+    (let [res (sut/sparkline-points
+               [{:timestamp "2026-09-01T00:00:00Z" :value 42}
+                {:timestamp "2026-09-02T00:00:00Z" :value 42}]
+               240 44 4)]
+      (is (= [22.0 22.0] (mapv :y (:points res)))))))
+
+(deftest numeric-deltas-and-monotonic-test
+  (testing "numeric-deltas computes consecutive differences"
+    (is (= [] (sut/numeric-deltas [])))
+    (is (= [] (sut/numeric-deltas [{:timestamp "2026-09-01T00:00:00Z" :value 10}])))
+    (is (= [{:timestamp "2026-09-02T00:00:00Z" :value 5}
+            {:timestamp "2026-09-03T00:00:00Z" :value -2}]
+           (sut/numeric-deltas
+            [{:timestamp "2026-09-01T00:00:00Z" :value 10}
+             {:timestamp "2026-09-02T00:00:00Z" :value 15}
+             {:timestamp "2026-09-03T00:00:00Z" :value 13}]))))
+
+  (testing "monotonic-counter? requires 3+ points, deltas >= 0, and one > 0"
+    (is (false? (sut/monotonic-counter?
+                 [{:timestamp "2026-09-01T00:00:00Z" :value 10}
+                  {:timestamp "2026-09-02T00:00:00Z" :value 20}])))
+    (is (false? (sut/monotonic-counter?
+                 [{:timestamp "2026-09-01T00:00:00Z" :value 10}
+                  {:timestamp "2026-09-02T00:00:00Z" :value 10}
+                  {:timestamp "2026-09-03T00:00:00Z" :value 10}])))
+    (is (false? (sut/monotonic-counter?
+                 [{:timestamp "2026-09-01T00:00:00Z" :value 10}
+                  {:timestamp "2026-09-02T00:00:00Z" :value 15}
+                  {:timestamp "2026-09-03T00:00:00Z" :value 13}])))
+    (is (true? (sut/monotonic-counter?
+                [{:timestamp "2026-09-01T00:00:00Z" :value 100}
+                 {:timestamp "2026-09-02T00:00:00Z" :value 100}
+                 {:timestamp "2026-09-03T00:00:00Z" :value 125}]))))
+
+  (testing "sparkline-points computes zero-y when range crosses zero"
+    (let [crossing (sut/sparkline-points
+                    [{:timestamp "2026-09-01T00:00:00Z" :value -10}
+                     {:timestamp "2026-09-02T00:00:00Z" :value 10}]
+                    240 44 4)
+          positive (sut/sparkline-points
+                    [{:timestamp "2026-09-01T00:00:00Z" :value 10}
+                     {:timestamp "2026-09-02T00:00:00Z" :value 20}]
+                    240 44 4)]
+      (is (= 22.0 (:zero-y crossing)))
+      (is (nil? (:zero-y positive))))))

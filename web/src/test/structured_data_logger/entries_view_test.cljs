@@ -465,6 +465,106 @@
         (finally
           ((js/goog.object.get view "unmount")))))))
 
+(deftest entries-by-key-sparkline-test
+  (testing "renders SVG sparkline and min/max/latest for 2+ numeric entries"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries [{:id "w1"
+                                      :timestamp "2026-09-01T00:00:00Z"
+                                      :description "First"
+                                      :data {:weight 180}}
+                                     {:id "w2"
+                                      :timestamp "2026-09-02T00:00:00Z"
+                                      :description "Second"
+                                      :data {:weight 175}}]
+                           :initial-expanded-key "weight"
+                           :now-fn (fn [] "2026-09-03T00:00:00Z")}))]
+      (try
+        (is (some? (.querySelector (.-container view) ".sparkline-svg")))
+        (is (some? (.querySelector (.-container view) ".sparkline-line")))
+        (is (some? (.getByText screen "min 175")))
+        (is (some? (.getByText screen "max 180")))
+        (is (some? (.getByText screen "latest 175")))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "omits sparkline for non-numeric keys"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries [{:id "m1"
+                                      :timestamp "2026-09-01T00:00:00Z"
+                                      :description "First"
+                                      :data {:mood "calm"}}
+                                     {:id "m2"
+                                      :timestamp "2026-09-02T00:00:00Z"
+                                      :description "Second"
+                                      :data {:mood "happy"}}]
+                           :initial-expanded-key "mood"
+                           :now-fn (fn [] "2026-09-03T00:00:00Z")}))]
+      (try
+        (is (nil? (.querySelector (.-container view) ".sparkline-svg")))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "toggles Values and Delta and defaults monotonic counters to Delta"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries [{:id "w1"
+                                      :timestamp "2026-09-01T00:00:00Z"
+                                      :description "First"
+                                      :data {:weight 180}}
+                                     {:id "w2"
+                                      :timestamp "2026-09-02T00:00:00Z"
+                                      :description "Second"
+                                      :data {:weight 182}}
+                                     {:id "w3"
+                                      :timestamp "2026-09-03T00:00:00Z"
+                                      :description "Third"
+                                      :data {:weight 179}}]
+                           :initial-expanded-key "weight"
+                           :now-fn (fn [] "2026-09-04T00:00:00Z")}))]
+      (try
+        (is (some? (.getByText screen "latest 179")))
+        (is (nil? (.querySelector (.-container view) ".sparkline-zero")))
+        (.click fire-event (.getByRole screen "button" #js {:name "Delta"}))
+        (is (some? (.getByText screen "min -3")))
+        (is (some? (.getByText screen "max +2")))
+        (is (some? (.getByText screen "latest -3")))
+        (is (some? (.querySelector (.-container view) ".sparkline-zero")))
+        (finally
+          ((js/goog.object.get view "unmount")))))
+
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries [{:id "o1"
+                                      :timestamp "2026-09-01T00:00:00Z"
+                                      :description "First"
+                                      :data {:bolt-odometer 1000}}
+                                     {:id "o2"
+                                      :timestamp "2026-09-02T00:00:00Z"
+                                      :description "Second"
+                                      :data {:bolt-odometer 1050}}
+                                     {:id "o3"
+                                      :timestamp "2026-09-03T00:00:00Z"
+                                      :description "Third"
+                                      :data {:bolt-odometer 1120}}]
+                           :initial-expanded-key "bolt-odometer"
+                           :now-fn (fn [] "2026-09-04T00:00:00Z")}))]
+      (try
+        (is (some? (.getByText screen "min +50")))
+        (is (some? (.getByText screen "max +70")))
+        (is (some? (.getByText screen "latest +70")))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
 (deftest keys-view-numeric-stats-test
   (testing "renders time-weighted avg, rate of change, and per-row deltas"
     (let [rtl (js/require "@testing-library/react")

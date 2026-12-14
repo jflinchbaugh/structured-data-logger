@@ -201,6 +201,79 @@
         (d/span (:month (first buckets)))
         (d/span (:month (last buckets))))))))
 
+(defnc numeric-sparkline [{:keys [points]}]
+  (let [deltas (core/numeric-deltas points)
+        can-delta? (>= (count deltas) 2)
+        default-mode (if (and can-delta? (core/monotonic-counter? points))
+                       :delta
+                       :values)
+        [mode set-mode] (hooks/use-state default-mode)
+        eff-mode (if (and (= mode :delta) can-delta?) :delta :values)
+        active-pts (if (= eff-mode :delta) deltas points)]
+    (when-let [data (core/sparkline-points active-pts 240 44 4)]
+      (let [pts (:points data)
+            points-str (str/join
+                        " "
+                        (map (fn [p]
+                               (str (core/format-number (:x p))
+                                    ","
+                                    (core/format-number (:y p))))
+                             pts))
+            last-pt (last pts)
+            fmt (if (= eff-mode :delta)
+                  core/format-signed-delta
+                  core/format-number)
+            min-s (fmt (:min data))
+            max-s (fmt (:max data))
+            latest-s (fmt (:latest data))]
+        (d/div
+         {:class "sparkline"
+          :role "img"
+          :aria-label (str (if (= eff-mode :delta)
+                             "Numeric delta trend: min "
+                             "Numeric trend: min ")
+                           min-s
+                           ", max " max-s
+                           ", latest " latest-s)}
+         (when can-delta?
+           (d/div
+            {:class "sparkline-mode-toggle"}
+            (d/button
+             {:type "button"
+              :class (str "sparkline-mode-btn"
+                          (when (= eff-mode :values) " active"))
+              :aria-pressed (= eff-mode :values)
+              :on-click (fn [] (set-mode :values))}
+             "Values")
+            (d/button
+             {:type "button"
+              :class (str "sparkline-mode-btn"
+                          (when (= eff-mode :delta) " active"))
+              :aria-pressed (= eff-mode :delta)
+              :on-click (fn [] (set-mode :delta))}
+             "Delta")))
+         (d/svg
+          {:class "sparkline-svg"
+           :viewBox "0 0 240 44"
+           :preserveAspectRatio "none"}
+          (when (and (= eff-mode :delta) (some? (:zero-y data)))
+            (d/line {:class "sparkline-zero"
+                     :x1 0
+                     :x2 240
+                     :y1 (:zero-y data)
+                     :y2 (:zero-y data)}))
+          (d/polyline {:class "sparkline-line"
+                       :points points-str})
+          (d/circle {:class "sparkline-dot"
+                     :cx (:x last-pt)
+                     :cy (:y last-pt)
+                     :r 2.5}))
+         (d/div
+          {:class "sparkline-labels"}
+          (d/span (str "min " min-s))
+          (d/span (str "max " max-s))
+          (d/span (str "latest " latest-s))))))))
+
 (defnc entries-by-key-view
   [{:keys [entries
            initial-expanded-key
@@ -291,6 +364,7 @@
                       (d/span {:class "entry-elapsed"}
                               (str rate-label " avg change")))))
                  ($ activity-strip {:entries group-entries :now-fn now-fn})
+                 ($ numeric-sparkline {:points num-pts})
                  (when latest
                    ($ since-latest-divider
                       {:key (str key "-since-latest")
