@@ -172,6 +172,20 @@ podman run --rm -i \
   load-db /var/lib/datahike/journal.sqlite < backup.edn
 ```
 
+#### Recount Index Branch Counts
+
+```bash
+# Locally:
+java -jar target/structured-data-logger-server-standalone.jar \
+  recount /var/lib/datahike/journal.sqlite
+
+# Via Podman container:
+podman run --rm \
+  -v structured-data-logger-datahike-data:/var/lib/datahike \
+  localhost/structured-data-logger-server:latest \
+  recount-db /var/lib/datahike/journal.sqlite
+```
+
 #### Merging New Data into an Existing Journal
 
 `load-db` is intended for full backup/restore (it overwrites `tx-log` and
