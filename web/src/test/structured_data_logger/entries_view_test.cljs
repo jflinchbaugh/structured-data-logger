@@ -1,0 +1,497 @@
+(ns structured-data-logger.entries-view-test
+  (:require [cljs.test :refer [deftest is testing async]]
+            [helix.core :refer [$]]
+            [structured-data-logger.test-support]
+            [structured-data-logger.entries-view :as entries-view]))
+
+(deftest format-kv-test
+  (testing "format-kv displays key and value with colon when value is present"
+    (is (= "food: oatmeal" (entries-view/format-kv :food "oatmeal")))
+    (is (= "count: 42" (entries-view/format-kv :count 42)))
+    (is (= "temp: 98.6" (entries-view/format-kv :temp 98.6)))
+    (is (= "active: false" (entries-view/format-kv :active false))))
+  (testing "format-kv displays only key without colon when value is empty"
+    (is (= "fasting" (entries-view/format-kv :fasting nil)))
+    (is (= "fasting" (entries-view/format-kv :fasting "")))
+    (is (= "fasting" (entries-view/format-kv :fasting "   ")))
+    (is (= "tag" (entries-view/format-kv "tag" "")))))
+
+(deftest format-kv-component-test
+  (testing "format-kv-component renders a link for location keys"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ entries-view/format-kv-component
+                          {:k :location :v "37.774900, -122.419400"}))]
+      (try
+        (let [link (.getByRole screen "link")]
+          (is (some? link))
+          (is (= (str "https://www.google.com/maps/search/?api=1&"
+                      "query=37.774900,-122.419400")
+                 (.-href link))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "format-kv-component renders regular text for non-location keys"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ entries-view/format-kv-component
+                          {:k :food :v "oatmeal"}))]
+      (try
+        (is (some? (.getByText screen "food: oatmeal")))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
+(deftest entry-list-item-rtl-test
+  (testing "EntryListItem renders text content and triggers on-edit / on-delete"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          sample {:id "e1"
+                  :timestamp "2026-09-10T12:00:00Z"
+                  :description "Morning run"
+                  :data {:miles 3.5 :fasting nil}}
+          edited (atom nil)
+          deleted (atom nil)
+          view (render ($ entries-view/entry-list-item
+                          {:entry sample
+                           :on-edit #(reset! edited %)
+                           :on-delete #(reset! deleted %)}))]
+      (try
+        (let [container (.-container view)
+              item (.querySelector container ".entry-list-item")
+              content (.querySelector item ".entry-content")
+              actions (.querySelector item ".entry-actions")
+              edit-btn (.getByText screen "Edit")
+              delete-btn (.getByText screen "Delete")]
+          (is (some? content))
+          (is (some? actions))
+          (is (.contains actions edit-btn))
+          (is (.contains actions delete-btn)))
+        (is (some? (.getByText screen "Morning run")))
+        (is (some? (.getByText screen "miles: 3.5")))
+        (is (some? (.getByText screen "fasting")))
+        (.click fire-event (.getByText screen "Edit"))
+        (is (= sample @edited))
+        (.click fire-event (.getByText screen "Delete"))
+        (is (nil? @deleted))
+        (is (some? (.getByText screen "Really?")))
+        (.click fire-event (.getByText screen "Morning run"))
+        (is (nil? @deleted))
+        (is (nil? (.queryByText screen "Really?")))
+        (is (some? (.getByText screen "Delete")))
+        (.click fire-event (.getByText screen "Delete"))
+        (.click fire-event (.getByText screen "Really?"))
+        (is (= sample @deleted))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "entry-gap-divider renders elapsed and delta with separator"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ entries-view/entry-gap-divider
+                          {:elapsed-label "2d"
+                           :value-delta-label "+5"}))]
+      (try
+        (let [container (.-container view)
+              divider (.querySelector container ".entry-gap-divider")
+              pill (.querySelector container ".entry-gap-pill")]
+          (is (some? divider))
+          (is (some? pill))
+          (is (some? (.getByText screen "2d")))
+          (is (some? (.getByText screen "\u00B7")))
+          (is (some? (.getByText screen "+5"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ entries-view/entry-gap-divider
+                          {:elapsed-label "3h"}))]
+      (try
+        (let [container (.-container view)]
+          (is (some? (.getByText screen "3h")))
+          (is (nil? (.querySelector container ".entry-gap-sep"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
+(deftest entries-list-view-rtl-test
+  (testing "EntriesListView renders empty state without header or Add button"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ entries-view/entries-list-view {:entries []}))]
+      (try
+        (is (nil? (.queryByText screen "Entries (0)")))
+        (is (some? (.getByText
+                    screen
+                    (str "No journal entries recorded yet. "
+                         "Click '+ New' to create one."))))
+        (is (nil? (.queryByText screen "+ Add Entry")))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "EntriesListView renders list of entries without header"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "Older Entry"}
+                   {:id "2"
+                    :timestamp "2026-09-15T10:00:00Z"
+                    :description "Newer Entry"}]
+          view (render ($ entries-view/entries-list-view {:entries entries}))]
+      (try
+        (is (nil? (.queryByText screen "Entries (2)")))
+        (is (some? (.getByText screen "Older Entry")))
+        (is (some? (.getByText screen "Newer Entry")))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "EntriesListView filters entries by selected key chips"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "Entry with pills"
+                    :data {:pills "aspirin"}}
+                   {:id "2"
+                    :timestamp "2026-09-02T10:00:00Z"
+                    :description "Entry with food"
+                    :data {:food "apple"}}
+                   {:id "3"
+                    :timestamp "2026-09-03T10:00:00Z"
+                    :description "Entry with mileage"
+                    :data {:mileage 50}}]
+          view (render ($ entries-view/entries-list-view {:entries entries}))]
+      (try
+        (let [toggle-btn (.getByRole screen "button"
+                                     #js {:name #"Filter by key"})]
+          (is (= "false" (.getAttribute toggle-btn "aria-expanded")))
+          (is (nil? (.queryByText screen "All")))
+          (is (nil? (.queryByText screen "pills")))
+          (.click fire-event toggle-btn)
+          (is (= "true" (.getAttribute toggle-btn "aria-expanded")))
+          (let [all-chip (.getByText screen "All")
+                pills-chip (.getByText screen "pills")
+                food-chip (.getByText screen "food")]
+            (is (.contains (.-classList all-chip) "active"))
+            (is (some? (.getByText screen "Entry with pills")))
+            (is (some? (.getByText screen "Entry with food")))
+            (is (some? (.getByText screen "Entry with mileage")))
+            (.click fire-event pills-chip)
+            (is (not (.contains (.-classList all-chip) "active")))
+            (is (.contains (.-classList pills-chip) "active"))
+            (is (some? (.getByText screen "Entry with pills")))
+            (is (nil? (.queryByText screen "Entry with food")))
+            (is (nil? (.queryByText screen "Entry with mileage")))
+            (.click fire-event food-chip)
+            (is (.contains (.-classList food-chip) "active"))
+            (is (some? (.getByText screen "Entry with pills")))
+            (is (some? (.getByText screen "Entry with food")))
+            (is (nil? (.queryByText screen "Entry with mileage")))
+            (.click fire-event all-chip)
+            (is (.contains (.-classList all-chip) "active"))
+            (is (not (.contains (.-classList pills-chip) "active")))
+            (is (some? (.getByText screen "Entry with mileage")))
+            (.click fire-event pills-chip)
+            (.click fire-event toggle-btn)
+            (is (= "false" (.getAttribute toggle-btn "aria-expanded")))
+            (is (nil? (.queryByText screen "pills")))
+            (is (some? (.getByText screen "1")))
+            (is (some? (.getByText screen "Entry with pills")))
+            (is (nil? (.queryByText screen "Entry with food")))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "EntriesListView orders filter key chips using blended-keys"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
+                    :data {:calories 200}}
+                   {:id "2" :timestamp "2026-09-02T10:00:00Z"
+                    :data {:calories 300}}
+                   {:id "3" :timestamp "2026-09-03T10:00:00Z"
+                    :data {:food "oatmeal" :pills "aspirin"}}]
+          view (render ($ entries-view/entries-list-view {:entries entries}))]
+      (try
+        (let [toggle-btn (.getByRole screen "button"
+                                     #js {:name #"Filter by key"})]
+          (.click fire-event toggle-btn)
+          (let [container (.-container view)
+                chips (array-seq
+                       (.querySelectorAll
+                        container
+                        ".entry-filter-bar .chip"))
+                chip-texts (mapv (fn [c] (.-textContent c)) chips)]
+            (is (= ["All" "food" "calories" "pills"] chip-texts))))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
+(deftest entries-by-key-view-rtl-test
+  (testing "shows empty notice when no keyed entries exist"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries [{:id "1"
+                                      :timestamp "2026-09-01T10:00:00Z"
+                                      :description "No data"
+                                      :data {}}]
+                           :on-edit (fn [_])
+                           :on-delete (fn [_])}))]
+      (try
+        (is (some? (.getByText screen
+                               "No keyed journal entries recorded yet.")))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "groups entries by key, expands/collapses, ordered date desc"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "Older food entry"
+                    :data {:food "oatmeal" :mood "good"}}
+                   {:id "2"
+                    :timestamp "2026-09-03T10:00:00Z"
+                    :description "Newer food entry"
+                    :data {:food "salad"}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :on-edit (fn [_])
+                           :on-delete (fn [_])}))]
+      (try
+        (is (some? (.getByText screen "food")))
+        (is (some? (.getByText screen "mood")))
+        (is (some? (.getByText screen "2")))
+        (is (nil? (.queryByText screen "Newer food entry")))
+        (is (nil? (.queryByText screen "Older food entry")))
+
+        (let [food-btn (.closest (.getByText screen "food") "button")]
+          (.click fire-event food-btn)
+          (let [newer (.getByText screen "Newer food entry")
+                older (.getByText screen "Older food entry")
+                dividers (array-seq
+                          (.querySelectorAll (.-container view)
+                                             ".entry-gap-divider"))]
+            (is (some? newer))
+            (is (some? older))
+            (is (= 2 (count dividers)))
+            (is (= 4 (.compareDocumentPosition (first dividers) newer)))
+            (is (= 4 (.compareDocumentPosition newer (second dividers))))
+            (is (= 4 (.compareDocumentPosition (second dividers) older)))
+            (is (= 1 (count (.getAllByText screen "2d")))))
+
+          (.click fire-event food-btn)
+          (is (nil? (.queryByText screen "Newer food entry")))
+          (is (nil? (.queryByText screen "Older food entry"))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "orders key headers using blended-keys"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
+                    :data {:calories 200}}
+                   {:id "2" :timestamp "2026-09-02T10:00:00Z"
+                    :data {:calories 300}}
+                   {:id "3" :timestamp "2026-09-03T10:00:00Z"
+                    :data {:food "oatmeal" :pills "aspirin"}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :on-edit (fn [_])
+                           :on-delete (fn [_])}))]
+      (try
+        (let [container (.-container view)
+              names (array-seq
+                     (.querySelectorAll container ".key-group-name"))
+              name-texts (mapv (fn [el] (.-textContent el)) names)]
+          (is (= ["food" "calories" "pills"] name-texts)))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
+(deftest entries-by-key-since-most-recent-test
+  (testing "displays time since most recent at top and updates with clock"
+    (async done
+      (let [rtl (js/require "@testing-library/react")
+            render (.-render rtl)
+            screen (.-screen rtl)
+            fire-event (.-fireEvent rtl)
+            now-atom (atom "2026-09-03T10:00:05Z")
+            entries [{:id "1"
+                      :timestamp "2026-09-01T10:00:00Z"
+                      :description "Older food entry"
+                      :data {:food "oatmeal"}}
+                     {:id "2"
+                      :timestamp "2026-09-03T10:00:00Z"
+                      :description "Newer food entry"
+                      :data {:food "salad"}}]
+            view (render ($ entries-view/entries-by-key-view
+                            {:entries entries
+                             :now-fn (fn [] @now-atom)
+                             :tick-ms 25
+                             :on-edit (fn [_])
+                             :on-delete (fn [_])}))]
+        (let [food-btn (.closest (.getByText screen "food") "button")]
+          (.click fire-event food-btn)
+          (let [since-el (.getByText screen "5s since most recent")
+                newer (.getByText screen "Newer food entry")]
+            (is (some? since-el))
+            (is (some? (.closest since-el ".entry-gap-divider")))
+            (is (nil? (.closest since-el ".key-group-since-latest")))
+            (is (= 4 (.compareDocumentPosition since-el newer))))
+          (reset! now-atom "2026-09-03T10:00:15Z")
+          (js/setTimeout
+           (fn []
+             (try
+               (is (some? (.getByText screen "15s since most recent")))
+               (finally
+                 ((js/goog.object.get view "unmount"))
+                 (done))))
+           60))))))
+
+(deftest entries-by-key-add-button-test
+  (testing "renders + button to the left of each key and triggers callback"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          added-key (atom nil)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "Meal"
+                    :data {:food "oatmeal"}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :on-add-for-key (fn [k] (reset! added-key k))}))]
+      (try
+        (let [add-btn (.getByRole screen "button"
+                                  #js {:name "New entry with food"})
+              key-el (.getByText screen "food")]
+          (is (= "+" (.-textContent add-btn)))
+          (is (= 4 (.compareDocumentPosition add-btn key-el)))
+          (.click fire-event add-btn)
+          (is (= "food" @added-key))
+          (is (nil? (.queryByText screen "Meal"))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "entries-by-key-view expands initial-expanded-key on mount"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "Oatmeal entry"
+                    :data {:food "oatmeal"}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :initial-expanded-key "food"
+                           :on-edit (fn [_])
+                           :on-delete (fn [_])}))]
+      (try
+        (let [food-btn (.closest (.getByText screen "food") "button")]
+          (is (= "true" (.getAttribute food-btn "aria-expanded")))
+          (is (some? (.getByText screen "Oatmeal entry"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
+(deftest entries-by-key-avg-interval-test
+  (testing "shows avg between entries when 2+ entries exist, hides for 1"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "First food"
+                    :data {:food "oatmeal" :mood "good"}}
+                   {:id "2"
+                    :timestamp "2026-09-02T10:00:00Z"
+                    :description "Second food"
+                    :data {:food "salad"}}
+                   {:id "3"
+                    :timestamp "2026-09-05T10:00:00Z"
+                    :description "Third food"
+                    :data {:food "soup"}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :now-fn (fn [] "2026-09-05T10:00:05Z")}))]
+      (try
+        (.click fire-event (.closest (.getByText screen "food") "button"))
+        (is (some? (.getByText screen "5s since most recent")))
+        (is (some? (.getByText screen "2d avg between entries")))
+        (.click fire-event (.closest (.getByText screen "mood") "button"))
+        (is (some? (.getByText screen "4d since most recent")))
+        (is (= 1 (count (.getAllByText screen #"avg between entries"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
+(deftest keys-view-numeric-stats-test
+  (testing "renders time-weighted avg, rate of change, and per-row deltas"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          entries [{:id "w1"
+                    :timestamp "2026-09-01T00:00:00Z"
+                    :description "Morning"
+                    :data {:weight 180}}
+                   {:id "w2"
+                    :timestamp "2026-09-02T00:00:00Z"
+                    :description "Next day"
+                    :data {:weight 178}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :initial-expanded-key "weight"
+                           :now-fn (fn [] "2026-09-02T12:00:00Z")
+                           :tick-ms 60000}))]
+      (try
+        (let [newer (.getByText screen "Next day")
+              older (.getByText screen "Morning")
+              dividers (array-seq
+                        (.querySelectorAll (.-container view)
+                                           ".entry-gap-divider"))]
+          (is (= 2 (count dividers)))
+          (is (= 4 (.compareDocumentPosition (first dividers) newer)))
+          (is (= 4 (.compareDocumentPosition newer (second dividers))))
+          (is (= 4 (.compareDocumentPosition (second dividers) older)))
+          (is (some? (.getByText screen "179 time-weighted avg")))
+          (is (some? (.getByText screen "-2/d avg change")))
+          (is (some? (.getByText screen "1d")))
+          (is (some? (.getByText screen "-2"))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "omits numeric stats for non-numeric keys"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          entries [{:id "m1"
+                    :timestamp "2026-09-01T00:00:00Z"
+                    :description "First"
+                    :data {:mood "calm"}}
+                   {:id "m2"
+                    :timestamp "2026-09-02T00:00:00Z"
+                    :description "Second"
+                    :data {:mood "happy"}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :initial-expanded-key "mood"
+                           :now-fn (fn [] "2026-09-02T12:00:00Z")
+                           :tick-ms 60000}))]
+      (try
+        (is (nil? (.queryByText screen #"time-weighted avg")))
+        (is (nil? (.queryByText screen #"avg change")))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
