@@ -444,7 +444,7 @@
 
 
 (defnc entry-form
-  [{:keys [on-save on-cancel initial-entry initial-key all-entries]}]
+  [{:keys [on-save initial-entry initial-key all-entries]}]
   (let [[timestamp set-timestamp]
         (hooks/use-state
          (core/to-local-datetime-input (:timestamp initial-entry)))
@@ -1353,84 +1353,68 @@
              :on-delete delete-entry!})
 
          :new
-         (d/div
-          {}
-          ($ entry-form
-             {:initial-entry editing-entry
-              :initial-key initial-new-key
-              :all-entries entries
-              :on-cancel (fn []
-                           (let [return-key initial-new-key]
-                             (set-initial-new-key nil)
-                             (if return-key
-                               (do
-                                 (set-expanded-key-on-return return-key)
-                                 (navigate-to! :keys))
-                               (do
-                                 (set-expanded-key-on-return nil)
-                                 (navigate-to! :entries)))))
-              :on-save
-              (fn [entry]
-                (let [return-key initial-new-key
-                      put-op (core/create-put-op entry)
-                      updated-entries (core/apply-transaction entries put-op)
-                      updated-ops (conj pending-ops put-op)]
-                  (save-local! updated-entries updated-ops)
-                  (set-editing-entry nil)
-                  (set-initial-new-key nil)
-                  (if return-key
-                    (do
-                      (set-expanded-key-on-return return-key)
-                      (navigate-to! :keys))
-                    (do
-                      (set-expanded-key-on-return nil)
-                      (navigate-to! :entries)))
-                  (js/setTimeout do-sync! 50)))}))
+         ($ entry-form
+            {:initial-entry editing-entry
+             :initial-key initial-new-key
+             :all-entries entries
+             :on-save
+             (fn [entry]
+               (let [return-key initial-new-key
+                     put-op (core/create-put-op entry)
+                     updated-entries (core/apply-transaction entries put-op)
+                     updated-ops (conj pending-ops put-op)]
+                 (save-local! updated-entries updated-ops)
+                 (set-editing-entry nil)
+                 (set-initial-new-key nil)
+                 (if return-key
+                   (do
+                     (set-expanded-key-on-return return-key)
+                     (navigate-to! :keys))
+                   (do
+                     (set-expanded-key-on-return nil)
+                     (navigate-to! :entries)))
+                 (js/setTimeout do-sync! 50)))})
 
          :dashboard
-         (d/div
-          {}
-          ($ dashboard-view {:entries entries}))
+         ($ dashboard-view {:entries entries})
 
          :settings
-         (d/div
-          {}
-          ($ settings-view
-             {:config config
-              :pending-ops pending-ops
-              :default-tab default-tab
-              :on-change-default-tab
-              (fn [tab]
-                (let [t (core/normalize-default-tab tab)]
-                  (set-default-tab t)
-                  (ls/set-item! :default-tab t)))
-              :sync-status sync-status
-              :on-save-config
-              (fn [new-cfg]
-                (let [cur-entries (or (:entries (.-current state-ref))
-                                      entries)
-                      cur-pending (or (:pending-ops (.-current state-ref))
-                                      pending-ops)
-                      queued-ops (core/queue-entries-for-sync
-                                  cur-entries cur-pending)]
-                  (set-config new-cfg)
-                  (ls/set-item! :sync-config new-cfg)
-                  (set-pending-ops queued-ops)
-                  (ls/set-item! :pending-ops queued-ops)
-                  (set-last-tx-id 0)
-                  (ls/set-item! :last-tx-id 0)
-                  (when (.-current state-ref)
-                    (set! (.-current state-ref)
-                          (assoc (.-current state-ref)
-                                 :config new-cfg
-                                 :pending-ops queued-ops
-                                 :last-tx-id 0)))
-                  (set-sync-status "Settings saved. Syncing full history...")
-                  (js/setTimeout
-                   (fn []
-                     (do-sync! "Syncing full history..." 0))
-                   50)))
-              :on-register do-register!
-              :on-sync do-sync!}))
+         ($ settings-view
+            {:config config
+             :pending-ops pending-ops
+             :default-tab default-tab
+             :on-change-default-tab
+             (fn [tab]
+               (let [t (core/normalize-default-tab tab)]
+                 (set-default-tab t)
+                 (ls/set-item! :default-tab t)))
+             :sync-status sync-status
+             :on-save-config
+             (fn [new-cfg]
+               (let [cur-entries (or (:entries (.-current state-ref))
+                                     entries)
+                     cur-pending (or (:pending-ops (.-current state-ref))
+                                     pending-ops)
+                     queued-ops (core/queue-entries-for-sync
+                                 cur-entries cur-pending)]
+                 (set-config new-cfg)
+                 (ls/set-item! :sync-config new-cfg)
+                 (set-pending-ops queued-ops)
+                 (ls/set-item! :pending-ops queued-ops)
+                 (set-last-tx-id 0)
+                 (ls/set-item! :last-tx-id 0)
+                 (when (.-current state-ref)
+                   (set! (.-current state-ref)
+                         (assoc (.-current state-ref)
+                                :config new-cfg
+                                :pending-ops queued-ops
+                                :last-tx-id 0)))
+                 (set-sync-status "Settings saved. Syncing full history...")
+                 (js/setTimeout
+                  (fn []
+                    (do-sync! "Syncing full history..." 0))
+                  50)))
+             :on-register do-register!
+             :on-sync do-sync!})
 
          nil)))))

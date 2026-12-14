@@ -150,7 +150,6 @@
         (finally
           ((js/goog.object.get view "unmount"))))))
 
-  (testing "EntryListItem renders stats on a separate line below date"
   (testing "entry-gap-divider renders elapsed and delta with separator"
     (let [rtl (js/require "@testing-library/react")
           render (.-render rtl)
@@ -179,7 +178,7 @@
           (is (some? (.getByText screen "3h")))
           (is (nil? (.querySelector container ".entry-gap-sep"))))
         (finally
-          ((js/goog.object.get view "unmount"))))))))
+          ((js/goog.object.get view "unmount")))))))
 
 (deftest entries-list-view-rtl-test
   (testing "EntriesListView renders empty state without header or Add button"
@@ -508,8 +507,7 @@
           view (render ($ ui/entry-form
                           {:initial-entry nil
                            :all-entries []
-                           :on-save (fn [_])
-                           :on-cancel (fn [])}))]
+                           :on-save (fn [_])}))]
       (try
         (let [container (.-container view)
               header-row (.querySelector container ".card-header-row")
@@ -739,8 +737,7 @@
           view (render ($ ui/entry-form
                           {:initial-key "food"
                            :all-entries []
-                           :on-save (fn [_])
-                           :on-cancel (fn [])}))]
+                           :on-save (fn [_])}))]
       (try
         (let [key-input (.getByPlaceholderText
                          screen "Key name (e.g. pills, mileage)")
@@ -757,8 +754,7 @@
           screen (.-screen rtl)
           view (render ($ ui/entry-form
                           {:all-entries []
-                           :on-save (fn [_])
-                           :on-cancel (fn [])}))]
+                           :on-save (fn [_])}))]
       (try
         (let [val-input (.getByPlaceholderText
                          screen "Value (numeric, text)")]

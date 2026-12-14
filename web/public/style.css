@@ -594,12 +594,6 @@ input:focus, select:focus, textarea:focus {
   font-size: 0.85rem;
 }
 
-.form-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 16px;
-}
-
 .settings-section + .settings-section {
   margin-top: 20px;
   padding-top: 16px;
@@ -633,10 +627,6 @@ input:focus, select:focus, textarea:focus {
 .badge-synced {
   background: var(--success);
   color: #fff;
-}
-
-.btn-space-right {
-  margin-right: 6px;
 }
 
 .key-group {
