@@ -453,6 +453,53 @@
              {:id "3" :timestamp "2026-09-05T10:00:00Z"}
              {:id "1" :timestamp "2026-09-01T10:00:00Z"}])))))
 
+(deftest interval-stats-test
+  (testing "returns nil for nil, empty, or single-entry collections"
+    (is (nil? (sut/interval-stats nil)))
+    (is (nil? (sut/interval-stats [])))
+    (is (nil? (sut/interval-stats
+               [{:id "1" :timestamp "2026-09-01T10:00:00Z"}]))))
+
+  (testing "computes median, min, max, and count for 2+ entries"
+    (is (= {:median 172800.0 :min 172800.0 :max 172800.0 :count 1}
+           (sut/interval-stats
+            [{:id "1" :timestamp "2026-09-01T10:00:00Z"}
+             {:id "2" :timestamp "2026-09-03T10:00:00Z"}])))
+    (is (= {:median 172800.0 :min 86400.0 :max 259200.0 :count 2}
+           (sut/interval-stats
+            [{:id "2" :timestamp "2026-09-02T10:00:00Z"}
+             {:id "3" :timestamp "2026-09-05T10:00:00Z"}
+             {:id "1" :timestamp "2026-09-01T10:00:00Z"}])))
+    (is (= {:median 172800 :min 86400.0 :max 604800.0 :count 3}
+           (sut/interval-stats
+            [{:id "1" :timestamp "2026-09-01T10:00:00Z"}
+             {:id "2" :timestamp "2026-09-02T10:00:00Z"}
+             {:id "3" :timestamp "2026-09-04T10:00:00Z"}
+             {:id "4" :timestamp "2026-09-11T10:00:00Z"}])))))
+
+(deftest monthly-activity-buckets-test
+  (testing "returns 12 chronological buckets ending at now-iso month"
+    (let [entries [{:id "1" :timestamp "2025-11-01T00:00:00Z"}
+                   {:id "2" :timestamp "2026-01-15T00:00:00Z"}
+                   {:id "3" :timestamp "2026-12-01T00:00:00Z"}
+                   {:id "4" :timestamp "2026-12-10T00:00:00Z"}]
+          buckets (sut/monthly-activity-buckets
+                   entries
+                   "2026-12-14T00:00:00Z")]
+      (is (= 12 (count buckets)))
+      (is (= "2026-01" (:month (first buckets))))
+      (is (= "2026-12" (:month (last buckets))))
+      (is (= 1 (:count (first buckets))))
+      (is (= 2 (:count (last buckets))))
+      (is (= 3 (reduce + 0 (map :count buckets))))))
+
+  (testing "handles empty entries"
+    (let [buckets (sut/monthly-activity-buckets
+                   []
+                   "2026-12-14T00:00:00Z")]
+      (is (= 12 (count buckets)))
+      (is (every? (fn [b] (zero? (:count b))) buckets)))))
+
 (deftest theme-helpers-test
   (testing "normalize-theme returns :dark, :light, or :auto"
     (is (= :dark (sut/normalize-theme :dark)))

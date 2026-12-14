@@ -646,6 +646,65 @@
                     (map vector sorted (rest sorted)))]
     (average diffs)))
 
+(defn interval-stats
+  "Returns {:median :min :max :count} of consecutive intervals in seconds,
+   or nil if fewer than two valid timestamped entries exist."
+  [entries]
+  (let [sorted (->> (or entries [])
+                    (filter valid-entry?)
+                    (sort-by :timestamp))
+        diffs (keep (fn [[a b]]
+                      (elapsed-seconds-between (:timestamp a)
+                                               (:timestamp b)))
+                    (map vector sorted (rest sorted)))]
+    (when (seq diffs)
+      (let [sorted-diffs (vec (sort diffs))
+            n (count sorted-diffs)
+            mid (quot n 2)
+            median (if (odd? n)
+                     (nth sorted-diffs mid)
+                     (/ (+ (nth sorted-diffs (dec mid))
+                           (nth sorted-diffs mid))
+                        2.0))]
+        {:median median
+         :min (first sorted-diffs)
+         :max (last sorted-diffs)
+         :count n}))))
+
+(def ^:private month-short-names
+  ["Jan" "Feb" "Mar" "Apr" "May" "Jun"
+   "Jul" "Aug" "Sep" "Oct" "Nov" "Dec"])
+
+(defn monthly-activity-buckets
+  "Returns a chronological vector of monthly entry counts ending at now-iso."
+  ([entries now-iso]
+   (monthly-activity-buckets entries now-iso 12))
+  ([entries now-iso months]
+   (let [d (js/Date. (str now-iso))
+         t (.getTime d)]
+     (if (or (js/Number.isNaN t) (not (pos? months)))
+       []
+       (let [end-year (.getUTCFullYear d)
+             end-month (.getUTCMonth d)
+             counts (frequencies
+                     (keep (fn [e]
+                             (when (valid-entry? e)
+                               (let [ts (:timestamp e)]
+                                 (when (and (string? ts) (>= (count ts) 7))
+                                   (subs ts 0 7)))))
+                           (or entries [])))
+             total-end (+ (* end-year 12) end-month)
+             start-idx (- total-end (dec months))]
+         (mapv (fn [idx]
+                 (let [y (Math/floor (/ idx 12))
+                       m (mod idx 12)
+                       m-str (if (< m 9) (str "0" (inc m)) (str (inc m)))
+                       ym (str y "-" m-str)]
+                   {:month ym
+                    :short-label (nth month-short-names m)
+                    :count (get counts ym 0)}))
+               (range start-idx (inc total-end))))))))
+
 (defn parse-numeric-value
   "Parses a finite number from a number or numeric string, or returns nil."
   [v]

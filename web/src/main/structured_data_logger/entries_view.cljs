@@ -174,6 +174,33 @@
                :on-edit on-edit
                :on-delete on-delete})))))))
 
+(defnc activity-strip [{:keys [entries now-fn]}]
+  (let [now-iso (if now-fn (now-fn) (.toISOString (js/Date.)))
+        buckets (core/monthly-activity-buckets entries now-iso 12)
+        max-count (reduce max 0 (map :count buckets))
+        total (reduce + 0 (map :count buckets))]
+    (when (seq buckets)
+      (d/div
+       {:class "activity-strip"
+        :role "img"
+        :aria-label (str "12-month activity: " total " entries")}
+       (d/div
+        {:class "activity-strip-cells"}
+        (for [b buckets]
+          (let [cnt (:count b)
+                lvl (if (zero? cnt)
+                      0
+                      (+ 1 (min 3 (int (* 3 (/ cnt max-count))))))]
+            (d/div
+             {:key (:month b)
+              :class (str "activity-cell activity-cell-" lvl)
+              :title (str (:month b) ": " cnt " "
+                          (if (= 1 cnt) "entry" "entries"))}))))
+       (d/div
+        {:class "activity-strip-labels"}
+        (d/span (:month (first buckets)))
+        (d/span (:month (last buckets))))))))
+
 (defnc entries-by-key-view
   [{:keys [entries
            initial-expanded-key
@@ -224,7 +251,7 @@
               (d/span {:class "badge"} (str (count group-entries)))))
             (when expanded?
               (let [latest (first group-entries)
-                    avg-secs (core/average-interval-seconds group-entries)
+                    iv-stats (core/interval-stats group-entries)
                     num-pts (core/numeric-series group-entries key)
                     tw-avg (core/time-weighted-average num-pts)
                     rate-per-sec (core/rate-of-change-per-second num-pts)
@@ -240,13 +267,22 @@
                                   rate-span))]
                 (d/div
                  {:class "key-group-entries"}
-                 (when (or avg-secs tw-avg rate-label)
+                 (when (or iv-stats tw-avg rate-label)
                    (d/div
                     {:class "key-group-since-latest"}
-                    (when avg-secs
+                    (when iv-stats
                       (d/span {:class "entry-elapsed"}
-                              (str (core/format-elapsed-duration avg-secs)
-                                   " avg between entries")))
+                              (str (core/format-elapsed-duration
+                                    (:median iv-stats))
+                                   " median between entries")))
+                    (when (and iv-stats (> (:count iv-stats) 1))
+                      (d/span {:class "entry-elapsed"}
+                              (str "min "
+                                   (core/format-elapsed-duration
+                                    (:min iv-stats))
+                                   " / max "
+                                   (core/format-elapsed-duration
+                                    (:max iv-stats)))))
                     (when tw-avg
                       (d/span {:class "entry-elapsed"}
                               (str (core/format-number tw-avg)
@@ -254,6 +290,7 @@
                     (when rate-label
                       (d/span {:class "entry-elapsed"}
                               (str rate-label " avg change")))))
+                 ($ activity-strip {:entries group-entries :now-fn now-fn})
                  (when latest
                    ($ since-latest-divider
                       {:key (str key "-since-latest")

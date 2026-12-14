@@ -408,7 +408,7 @@
           ((js/goog.object.get view "unmount")))))))
 
 (deftest entries-by-key-avg-interval-test
-  (testing "shows avg between entries when 2+ entries exist, hides for 1"
+  (testing "shows median and min/max intervals when 2+ entries exist"
     (let [rtl (js/require "@testing-library/react")
           render (.-render rtl)
           screen (.-screen rtl)
@@ -431,10 +431,37 @@
       (try
         (.click fire-event (.closest (.getByText screen "food") "button"))
         (is (some? (.getByText screen "5s since most recent")))
-        (is (some? (.getByText screen "2d avg between entries")))
+        (is (some? (.getByText screen "2d median between entries")))
+        (is (some? (.getByText screen "min 1d / max 3d")))
         (.click fire-event (.closest (.getByText screen "mood") "button"))
         (is (some? (.getByText screen "4d since most recent")))
-        (is (= 1 (count (.getAllByText screen #"avg between entries"))))
+        (is (= 1 (count (.getAllByText screen #"median between entries"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
+(deftest entries-by-key-activity-strip-test
+  (testing "renders 12-month activity strip with intensity classes"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries [{:id "1"
+                                      :timestamp "2026-09-01T10:00:00Z"
+                                      :description "First"
+                                      :data {:food "oatmeal"}}
+                                     {:id "2"
+                                      :timestamp "2026-09-15T10:00:00Z"
+                                      :description "Second"
+                                      :data {:food "salad"}}]
+                           :initial-expanded-key "food"
+                           :now-fn (fn [] "2026-09-20T10:00:00Z")}))]
+      (try
+        (let [cells (array-seq
+                     (.querySelectorAll (.-container view)
+                                        ".activity-cell"))
+              last-cell (last cells)]
+          (is (= 12 (count cells)))
+          (is (= "2026-09: 2 entries" (.getAttribute last-cell "title")))
+          (is (not (.contains (.-classList last-cell) "activity-cell-0"))))
         (finally
           ((js/goog.object.get view "unmount")))))))
 

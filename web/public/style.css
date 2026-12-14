@@ -756,6 +756,61 @@ input:focus, select:focus, textarea:focus {
   border-bottom: none;
 }
 
+.activity-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.activity-strip:has(+ .entry-gap-divider) {
+  border-bottom: none;
+}
+
+.activity-strip-cells {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 3px;
+}
+
+.activity-cell {
+  height: 12px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+.activity-cell-0 {
+  opacity: 0.35;
+}
+
+.activity-cell-1 {
+  background: var(--primary, #2563eb);
+  opacity: 0.3;
+}
+
+.activity-cell-2 {
+  background: var(--primary, #2563eb);
+  opacity: 0.55;
+}
+
+.activity-cell-3 {
+  background: var(--primary, #2563eb);
+  opacity: 0.8;
+}
+
+.activity-cell-4 {
+  background: var(--primary, #2563eb);
+  opacity: 1;
+}
+
+.activity-strip-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
 @media (max-width: 480px) {
   .app-container {
     padding: 10px;
