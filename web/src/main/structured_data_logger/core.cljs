@@ -8,17 +8,18 @@
   []
   (str (t/instant)))
 
+(defn- date->local-iso-str [d]
+  (let [local-ms (- (.getTime d) (* (.getTimezoneOffset d) 60000))]
+    (-> (js/Date. local-ms) (.toISOString) (.slice 0 19))))
+
 (defn to-local-datetime-input
   "Converts an ISO timestamp to YYYY-MM-DDTHH:mm:ss for datetime-local input."
   [ts-str]
   (try
-    (let [d (if (str/blank? ts-str) (js/Date.) (js/Date. ts-str))
-          local-ms (- (.getTime d) (* (.getTimezoneOffset d) 60000))]
-      (-> (js/Date. local-ms) (.toISOString) (.slice 0 19)))
+    (let [d (if (str/blank? ts-str) (js/Date.) (js/Date. ts-str))]
+      (date->local-iso-str d))
     (catch :default _
-      (-> (js/Date. (- (js/Date.now) (* (.getTimezoneOffset (js/Date.)) 60000)))
-          (.toISOString)
-          (.slice 0 19)))))
+      (date->local-iso-str (js/Date.)))))
 
 (defn format-local-datetime
   "Formats an ISO-8601 UTC timestamp string into local YYYY-MM-DD HH:mm:ss
@@ -27,12 +28,9 @@
   (if (str/blank? ts-str)
     ""
     (try
-      (let [d (js/Date. ts-str)
-            local-ms (- (.getTime d) (* (.getTimezoneOffset d) 60000))]
-        (-> (js/Date. local-ms)
-            (.toISOString)
-            (.slice 0 19)
-            (str/replace "T" " ")))
+      (-> (js/Date. ts-str)
+          date->local-iso-str
+          (str/replace "T" " "))
       (catch :default _
         (str ts-str)))))
 
@@ -684,36 +682,40 @@
        vec))
 
 (defn time-weighted-average
-  "Computes trapezoidal time-weighted average for numeric values of k."
-  [entries k]
-  (let [pts (numeric-series entries k)]
-    (when (>= (count pts) 2)
-      (let [{:keys [area total-dt]}
-            (reduce (fn [{:keys [area total-dt]} [a b]]
-                      (if-let [dt (elapsed-seconds-between
-                                   (:timestamp a)
-                                   (:timestamp b))]
-                        (if (pos? dt)
-                          {:area (+ area (* 0.5 (+ (:value a) (:value b)) dt))
-                           :total-dt (+ total-dt dt)}
-                          {:area area :total-dt total-dt})
-                        {:area area :total-dt total-dt}))
-                    {:area 0.0 :total-dt 0.0}
-                    (map vector pts (rest pts)))]
-        (when (pos? total-dt)
-          (/ area total-dt))))))
+  "Computes trapezoidal time-weighted average for numeric values of k,
+   or directly from a precomputed numeric-series."
+  ([pts]
+   (when (>= (count pts) 2)
+     (let [{:keys [area total-dt]}
+           (reduce (fn [{:keys [area total-dt]} [a b]]
+                     (if-let [dt (elapsed-seconds-between
+                                  (:timestamp a)
+                                  (:timestamp b))]
+                       (if (pos? dt)
+                         {:area (+ area (* 0.5 (+ (:value a) (:value b)) dt))
+                          :total-dt (+ total-dt dt)}
+                         {:area area :total-dt total-dt})
+                       {:area area :total-dt total-dt}))
+                   {:area 0.0 :total-dt 0.0}
+                   (map vector pts (rest pts)))]
+       (when (pos? total-dt)
+         (/ area total-dt)))))
+  ([entries k]
+   (time-weighted-average (numeric-series entries k))))
 
 (defn rate-of-change-per-second
-  "Computes overall rate of change per second from first to last numeric entry."
-  [entries k]
-  (let [pts (numeric-series entries k)]
-    (when (>= (count pts) 2)
-      (let [first-pt (first pts)
-            last-pt (last pts)
-            dt (elapsed-seconds-between (:timestamp first-pt)
-                                        (:timestamp last-pt))]
-        (when (and dt (pos? dt))
-          (/ (- (:value last-pt) (:value first-pt)) dt))))))
+  "Computes overall rate of change per second from first to last numeric entry,
+   or directly from a precomputed numeric-series."
+  ([pts]
+   (when (>= (count pts) 2)
+     (let [first-pt (first pts)
+           last-pt (last pts)
+           dt (elapsed-seconds-between (:timestamp first-pt)
+                                       (:timestamp last-pt))]
+       (when (and dt (pos? dt))
+         (/ (- (:value last-pt) (:value first-pt)) dt)))))
+  ([entries k]
+   (rate-of-change-per-second (numeric-series entries k))))
 
 (defn format-number
   "Formats a number with up to 2 decimal places, stripping trailing zeros."

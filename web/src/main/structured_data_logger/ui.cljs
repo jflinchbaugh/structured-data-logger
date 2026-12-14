@@ -766,6 +766,24 @@
     (when value-delta-label
       (d/span {:class "entry-gap-delta"} value-delta-label)))))
 
+(defnc since-latest-divider
+  [{:keys [latest-timestamp now-fn tick-ms]}]
+  (let [get-now (or now-fn core/now-iso-str)
+        [now-ts set-now-ts] (hooks/use-state (fn [] (get-now)))]
+    (hooks/use-effect
+     [latest-timestamp now-fn tick-ms]
+     (set-now-ts (get-now))
+     (let [interval-ms (or tick-ms 1000)
+           id (js/setInterval (fn [] (set-now-ts (get-now))) interval-ms)]
+       (fn [] (js/clearInterval id))))
+    (when-let [since-secs (when latest-timestamp
+                            (core/elapsed-seconds-between
+                             latest-timestamp
+                             now-ts))]
+      ($ entry-gap-divider
+         {:elapsed-label (str (core/format-elapsed-duration since-secs)
+                              " since most recent")}))))
+
 (defnc entry-list-item
   [{:keys [entry on-edit on-delete]}]
   (let [[confirming-delete? set-confirming-delete!] (hooks/use-state false)
@@ -886,16 +904,7 @@
         (hooks/use-state (if initial-expanded-key
                            #{initial-expanded-key}
                            #{}))
-        get-now (or now-fn core/now-iso-str)
-        [now-ts set-now-ts] (hooks/use-state (fn [] (get-now)))
         groups (core/group-entries-by-key entries)]
-    (hooks/use-effect
-     [expanded-keys now-fn tick-ms]
-     (when (seq expanded-keys)
-       (set-now-ts (get-now))
-       (let [interval-ms (or tick-ms 1000)
-             id (js/setInterval (fn [] (set-now-ts (get-now))) interval-ms)]
-         (fn [] (js/clearInterval id)))))
     (d/div
      {:class "card"}
      (if (empty? groups)
@@ -933,16 +942,10 @@
               (d/span {:class "badge"} (str (count group-entries)))))
             (when expanded?
               (let [latest (first group-entries)
-                    since-secs (when latest
-                                 (core/elapsed-seconds-between
-                                  (:timestamp latest)
-                                  now-ts))
                     avg-secs (core/average-interval-seconds group-entries)
-                    tw-avg (core/time-weighted-average group-entries key)
                     num-pts (core/numeric-series group-entries key)
-                    rate-per-sec (core/rate-of-change-per-second
-                                  group-entries
-                                  key)
+                    tw-avg (core/time-weighted-average num-pts)
+                    rate-per-sec (core/rate-of-change-per-second num-pts)
                     rate-span (when (>= (count num-pts) 2)
                                 (core/elapsed-seconds-between
                                  (:timestamp (first num-pts))
@@ -969,12 +972,12 @@
                     (when rate-label
                       (d/span {:class "entry-elapsed"}
                               (str rate-label " avg change")))))
-                 (when since-secs
-                   ($ entry-gap-divider
+                 (when latest
+                   ($ since-latest-divider
                       {:key (str key "-since-latest")
-                       :elapsed-label
-                       (str (core/format-elapsed-duration since-secs)
-                            " since most recent")}))
+                       :latest-timestamp (:timestamp latest)
+                       :now-fn now-fn
+                       :tick-ms tick-ms}))
                  (mapcat
                 (fn [[entry prev-entry]]
                   (let [elapsed
