@@ -253,38 +253,38 @@
            :entries (vec (sort-by :timestamp
                                   (filterv valid-entry? entries)))})))))
 
-(defn- apply-op-to-entries
-  [entries op]
-  (let [clean-entries (filterv valid-entry? (or entries []))
-        op-type (name (or (:op op) "put"))]
+(defn- apply-op-to-entry-map
+  [entry-map op]
+  (let [op-type (name (or (:op op) "put"))]
     (case op-type
       "delete"
       (let [target-id (or (:id op) (get-in op [:entry :id]))]
         (if (and (string? target-id) (not (str/blank? target-id)))
-          (vec (remove (fn [e] (= (:id e) target-id)) clean-entries))
-          clean-entries))
+          (dissoc entry-map target-id)
+          entry-map))
 
       "put"
       (let [entry (:entry op)]
         (if (valid-entry? entry)
-          (let [eid (:id entry)
-                existing-idx (first (keep-indexed
-                                     (fn [idx item]
-                                       (when (= (:id item) eid) idx))
-                                     clean-entries))]
-            (if existing-idx
-              (assoc clean-entries existing-idx entry)
-              (conj clean-entries entry)))
-          clean-entries))
+          (assoc entry-map (:id entry) entry)
+          entry-map))
 
-      clean-entries)))
+      entry-map)))
+
+(defn- apply-ops-to-entries
+  [entries ops]
+  (let [entry-map (into {}
+                        (comp (filter valid-entry?)
+                              (map (fn [e] [(:id e) e])))
+                        (or entries []))
+        updated (reduce apply-op-to-entry-map entry-map ops)]
+    (vec (sort-by :timestamp (vals updated)))))
 
 (defn record-transactions!
   "Records new sync operations for journal-id and updates entries/tx-log."
   [journal-id new-ops]
   (when-let [c @conn]
-    (let [now-str (str (t/instant))
-          entity (d/pull @c
+    (let [entity (d/pull @c
                          '[:journal/last-tx-id
                            :journal/tx-log
                            {:journal/entries [*]}]
@@ -301,35 +301,38 @@
                           (remove (fn [op]
                                     (and (:client-tx-id op)
                                          (existing-client-txs
-                                          (:client-tx-id op))))))
+                                          (:client-tx-id op)))))
+                          vec)
           start-tx-id (or (:journal/last-tx-id entity) 0)
-          indexed-txs (map-indexed
-                       (fn [idx op]
-                         (let [tid (+ start-tx-id (inc idx))
-                               op-type (name (or (:op op) "put"))]
-                           (merge op
-                                  {:tx-id tid
-                                   :tx-time now-str
-                                   :op op-type})))
-                       unseen-ops)
-          new-last-tx-id (+ start-tx-id (count unseen-ops))
-          updated-log (into tx-log indexed-txs)
           current-entries (mapv datahike-entity->entry
-                                (or (:journal/entries entity) []))
-          updated-entries (reduce apply-op-to-entries
-                                  current-entries
-                                  indexed-txs)
-          sorted-entries (vec (sort-by :timestamp (filterv valid-entry?
-                                                           updated-entries)))]
-      (d/transact c
-                  [{:journal/id journal-id
-                    :journal/last-tx-id new-last-tx-id
-                    :journal/tx-log (pr-str updated-log)
-                    :journal/entries (mapv entry->datahike-entity
-                                           sorted-entries)}])
-      {:last-tx-id new-last-tx-id
-       :tx-log updated-log
-       :entries sorted-entries})))
+                                (or (:journal/entries entity) []))]
+      (if (empty? unseen-ops)
+        {:last-tx-id start-tx-id
+         :tx-log tx-log
+         :entries (vec (sort-by :timestamp
+                                (filterv valid-entry? current-entries)))}
+        (let [now-str (str (t/instant))
+              indexed-txs (map-indexed
+                           (fn [idx op]
+                             (let [tid (+ start-tx-id (inc idx))
+                                   op-type (name (or (:op op) "put"))]
+                               (merge op
+                                      {:tx-id tid
+                                       :tx-time now-str
+                                       :op op-type})))
+                           unseen-ops)
+              new-last-tx-id (+ start-tx-id (count unseen-ops))
+              updated-log (into tx-log indexed-txs)
+              sorted-entries (apply-ops-to-entries current-entries indexed-txs)]
+          (d/transact c
+                      [{:journal/id journal-id
+                        :journal/last-tx-id new-last-tx-id
+                        :journal/tx-log (pr-str updated-log)
+                        :journal/entries (mapv entry->datahike-entity
+                                               sorted-entries)}])
+          {:last-tx-id new-last-tx-id
+           :tx-log updated-log
+           :entries sorted-entries})))))
 
 (defn storage-summary
   "Returns a summary map of current database state: journal count,

@@ -142,3 +142,45 @@
             (try
               (io/delete-file (java.io.File. (str tmp-db suffix)) true)
               (catch Exception _ nil))))))))
+
+(deftest record-transactions-noop-and-batch-test
+  (testing "batch put/update/delete and no-op sync skipping d/transact"
+    (try
+      (db/connect! ":memory")
+      (db/register-journal! "user-opt" "opt@example.com" "pw123")
+      (let [e1 {:id "e-1"
+                :timestamp "2026-10-31T10:00:00Z"
+                :description "First"}
+            e2 {:id "e-2"
+                :timestamp "2026-10-31T11:00:00Z"
+                :description "Second"}
+            e1-updated {:id "e-1"
+                        :timestamp "2026-10-31T10:00:00Z"
+                        :description "First updated"}
+            res (db/record-transactions!
+                 "user-opt"
+                 [{:client-tx-id "tx-1" :op "put" :entry e1}
+                  {:client-tx-id "tx-2" :op "put" :entry e2}
+                  {:client-tx-id "tx-3" :op "put" :entry e1-updated}
+                  {:client-tx-id "tx-4" :op "delete" :id "e-2"}])]
+        (is (= 4 (:last-tx-id res)))
+        (is (= [e1-updated] (:entries res))))
+      (let [transact-calls (atom 0)
+            orig-transact d/transact]
+        (with-redefs [d/transact (fn [& args]
+                                   (swap! transact-calls inc)
+                                   (apply orig-transact args))]
+          (let [empty-res (db/record-transactions! "user-opt" [])
+                dup-res (db/record-transactions!
+                         "user-opt"
+                         [{:client-tx-id "tx-1"
+                           :op "put"
+                           :entry {:id "e-1"
+                                   :timestamp "2026-10-31T10:00:00Z"
+                                   :description "Dup"}}])]
+            (is (= 0 @transact-calls))
+            (is (= 4 (:last-tx-id empty-res)))
+            (is (= 4 (:last-tx-id dup-res)))
+            (is (= ["e-1"] (mapv :id (:entries dup-res)))))))
+      (finally
+        (db/disconnect!)))))
