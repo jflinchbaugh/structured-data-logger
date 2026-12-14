@@ -514,6 +514,7 @@ input:focus, select:focus, textarea:focus {
 
 .bar-chart-bar-container {
   flex: 1;
+  min-width: 0;
   background: var(--chart-track-bg);
   border-radius: 4px;
   height: 20px;
@@ -527,9 +528,14 @@ input:focus, select:focus, textarea:focus {
 }
 
 .bar-chart-val {
-  width: 40px;
-  text-align: left;
+  min-width: 40px;
+  max-width: 80px;
+  flex-shrink: 0;
+  text-align: right;
   font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .build-info {

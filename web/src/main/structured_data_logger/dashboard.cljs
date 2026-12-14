@@ -50,7 +50,11 @@
            {:class "bar-chart-bar-container"}
            (d/div {:class "bar-chart-bar"
                    :style {:width (str pct "%")}}))
-          (d/span {:class "bar-chart-val"} (str num-val))))))))
+          (d/span {:class "bar-chart-val"
+                   :title (str num-val)}
+                  (if (js/Number.isFinite num-val)
+                    (core/format-number num-val)
+                    (str num-val)))))))))
 
 (defnc dashboard-view [{:keys [entries]}]
   (let [saved-code (or (ls/get-item :dashboard-code)
