@@ -127,7 +127,6 @@
      200
      {:last-tx-id (or (:last-tx-id result) 0)
       :transactions filtered-txs
-      :entries (or (:entries result) [])
       :server-time now-str})))
 
 (defn unregister-handler

@@ -286,8 +286,7 @@
   (when-let [c @conn]
     (let [entity (d/pull @c
                          '[:journal/last-tx-id
-                           :journal/tx-log
-                           {:journal/entries [*]}]
+                           :journal/tx-log]
                          [:journal/id journal-id])
           tx-log-raw (:journal/tx-log entity)
           tx-log (if tx-log-raw
@@ -303,15 +302,16 @@
                                          (existing-client-txs
                                           (:client-tx-id op)))))
                           vec)
-          start-tx-id (or (:journal/last-tx-id entity) 0)
-          current-entries (mapv datahike-entity->entry
-                                (or (:journal/entries entity) []))]
+          start-tx-id (or (:journal/last-tx-id entity) 0)]
       (if (empty? unseen-ops)
         {:last-tx-id start-tx-id
-         :tx-log tx-log
-         :entries (vec (sort-by :timestamp
-                                (filterv valid-entry? current-entries)))}
-        (let [now-str (str (t/instant))
+         :tx-log tx-log}
+        (let [entries-entity (d/pull @c
+                                     '[{:journal/entries [*]}]
+                                     [:journal/id journal-id])
+              current-entries (mapv datahike-entity->entry
+                                    (or (:journal/entries entries-entity) []))
+              now-str (str (t/instant))
               indexed-txs (map-indexed
                            (fn [idx op]
                              (let [tid (+ start-tx-id (inc idx))

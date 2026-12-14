@@ -83,11 +83,12 @@
           sync-resp (sut/app sync-req)
           body (json/read-str (:body sync-resp) :key-fn keyword)]
       (is (= 200 (:status sync-resp)))
-      (is (= 2 (count (:entries body))))
+      (is (nil? (:entries body)))
+      (is (= 2 (count (:transactions body))))
       (is (= "Morning medication and breakfast"
-             (-> body :entries first :description)))
+             (-> body :transactions first :entry :description)))
       (is (= "aspirin"
-             (-> body :entries first :data :pills))))))
+             (-> body :transactions first :entry :data :pills))))))
 
 (deftest robust-multi-client-sync-test
   (testing "Multi-client sync via append-only transaction log"
@@ -181,8 +182,9 @@
           body (json/read-str (:body resp) :key-fn keyword)]
       (is (= 200 (:status resp)))
       (is (= 1 (:last-tx-id body)))
-      (is (= 1 (count (:entries body))))
-      (is (= "e-curl-1" (-> body :entries first :id))))))
+      (is (nil? (:entries body)))
+      (is (= 1 (count (:transactions body))))
+      (is (= "e-curl-1" (-> body :transactions first :entry :id))))))
 
 (deftest gc-schedule-test
   (testing "start-server! schedules gc-and-vacuum! and stop-server! closes it"

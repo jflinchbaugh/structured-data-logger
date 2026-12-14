@@ -181,6 +181,7 @@
             (is (= 0 @transact-calls))
             (is (= 4 (:last-tx-id empty-res)))
             (is (= 4 (:last-tx-id dup-res)))
-            (is (= ["e-1"] (mapv :id (:entries dup-res)))))))
+            (is (nil? (:entries dup-res)))
+            (is (= 4 (count (:tx-log dup-res)))))))
       (finally
         (db/disconnect!)))))
