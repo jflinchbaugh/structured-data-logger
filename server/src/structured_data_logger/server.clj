@@ -288,6 +288,9 @@
     "gc"
     (run-cli-db! arg1 db/gc-and-vacuum!)
 
+    "recount"
+    (run-cli-db! arg1 db/recount!)
+
     (let [p (if cmd-or-port (Integer/parseInt cmd-or-port) 6000)]
       (start-server! p arg1))))
 

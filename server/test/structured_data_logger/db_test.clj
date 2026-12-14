@@ -185,3 +185,22 @@
             (is (= 4 (count (:tx-log dup-res)))))))
       (finally
         (db/disconnect!)))))
+
+(deftest recount-test
+  (testing "recount! runs on an active connection and preserves data"
+    (try
+      (db/connect! ":memory")
+      (db/register-journal! "user-rc" "rc@example.com" "pw123")
+      (db/record-transactions!
+       "user-rc"
+       [{:client-tx-id "tx-rc-1"
+         :op "put"
+         :entry {:id "e-rc-1"
+                 :timestamp "2026-10-31T12:00:00Z"
+                 :description "Recount test"}}])
+      (let [census (db/recount!)]
+        (is (map? census))
+        (is (= ["e-rc-1"]
+               (mapv :id (:entries (db/get-journal "user-rc"))))))
+      (finally
+        (db/disconnect!)))))

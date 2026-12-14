@@ -1,5 +1,6 @@
 (ns structured-data-logger.db
   (:require [datahike.api :as d]
+            [datahike.index.recount :as recount]
             [konserve-jdbc.core]
             [buddy.hashers :as hashers]
             [clojure.edn :as edn]
@@ -159,6 +160,18 @@
   []
   (gc!)
   (vacuum!))
+
+(defn recount!
+  "Recounts Datahike index branch counts on the connection (#1108)."
+  ([]
+   (recount! @conn))
+  ([connection]
+   (when connection
+     (let [census (recount/recount! connection)]
+       (tel/log! {:level :info
+                  :data {:msg "Recounted Datahike index counts"
+                         :census census}})
+       census))))
 
 (defn journal-exists?
   [id]
