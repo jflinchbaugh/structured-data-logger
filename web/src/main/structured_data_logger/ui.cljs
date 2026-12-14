@@ -283,6 +283,27 @@
                         (finally
                           (set! (.-current syncing-ref) false))))))))))
 
+          apply-sync-config!
+          (fn [new-cfg & [{:keys [pending-ops status-msg]}]]
+            (set-config new-cfg)
+            (ls/set-item! :sync-config new-cfg)
+            (when (some? pending-ops)
+              (set-pending-ops pending-ops)
+              (ls/set-item! :pending-ops pending-ops))
+            (set-last-tx-id 0)
+            (ls/set-item! :last-tx-id 0)
+            (when (.-current state-ref)
+              (set! (.-current state-ref)
+                    (cond-> (assoc (.-current state-ref)
+                                   :config new-cfg
+                                   :last-tx-id 0)
+                      (some? pending-ops) (assoc :pending-ops pending-ops))))
+            (when status-msg
+              (set-sync-status status-msg))
+            (js/setTimeout
+             (fn [] (do-sync! "Syncing full history..." 0))
+             50))
+
           do-register!
           (fn [{:keys [user-id username password]}]
             (cond
@@ -309,24 +330,11 @@
                                               :login username
                                               :password password}}))]
                       (if (= 200 (:status resp))
-                        (do
-                          (let [new-cfg {:user-id user-id
-                                         :username username
-                                         :password password}]
-                            (set-config new-cfg)
-                            (ls/set-item! :sync-config new-cfg)
-                            (set-last-tx-id 0)
-                            (ls/set-item! :last-tx-id 0)
-                            (when (.-current state-ref)
-                              (set! (.-current state-ref)
-                                    (assoc (.-current state-ref)
-                                           :config new-cfg
-                                           :last-tx-id 0))))
-                          (set-sync-status (str "Registered: " (:body resp)))
-                          (js/setTimeout
-                           (fn []
-                             (do-sync! "Syncing full history..." 0))
-                           50))
+                        (apply-sync-config!
+                         {:user-id user-id
+                          :username username
+                          :password password}
+                         {:status-msg (str "Registered: " (:body resp))})
                         (set-sync-status (str "Registration failed: "
                                               (:body resp)))))
                     (catch :default e
@@ -540,23 +548,10 @@
                                      pending-ops)
                      queued-ops (core/queue-entries-for-sync
                                  cur-entries cur-pending)]
-                 (set-config new-cfg)
-                 (ls/set-item! :sync-config new-cfg)
-                 (set-pending-ops queued-ops)
-                 (ls/set-item! :pending-ops queued-ops)
-                 (set-last-tx-id 0)
-                 (ls/set-item! :last-tx-id 0)
-                 (when (.-current state-ref)
-                   (set! (.-current state-ref)
-                         (assoc (.-current state-ref)
-                                :config new-cfg
-                                :pending-ops queued-ops
-                                :last-tx-id 0)))
-                 (set-sync-status "Settings saved. Syncing full history...")
-                 (js/setTimeout
-                  (fn []
-                    (do-sync! "Syncing full history..." 0))
-                  50)))
+                 (apply-sync-config!
+                  new-cfg
+                  {:pending-ops queued-ops
+                   :status-msg "Settings saved. Syncing full history..."})))
              :on-register do-register!
              :on-sync do-sync!})
 

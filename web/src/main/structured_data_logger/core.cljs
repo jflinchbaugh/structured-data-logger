@@ -108,24 +108,25 @@
         interleaved (interleave (take n r) (take n c))]
     (vec (distinct (concat interleaved r c)))))
 
+(defn- non-blank-values [entries k]
+  (->> entries
+       (keep (fn [e] (get-in e [:data k])))
+       (remove (fn [v] (or (nil? v) (str/blank? (str v)))))))
+
 (defn recent-values
   "Returns non-blank values for key k ordered by most recent occurrence."
   [entries k]
-  (->> entries
-       (sort-by :timestamp)
-       reverse
-       (keep (fn [e] (get-in e [:data k])))
-       (remove (fn [v] (or (nil? v) (str/blank? (str v)))))
-       distinct
-       vec))
+  (-> (->> entries
+           (sort-by :timestamp)
+           reverse)
+      (non-blank-values k)
+      distinct
+      vec))
 
 (defn common-values
   "Returns non-blank values for key k ordered by frequency of occurrence."
   [entries k]
-  (let [valid-vals (->> entries
-                        (keep (fn [e] (get-in e [:data k])))
-                        (remove (fn [v] (or (nil? v) (str/blank? (str v))))))
-        freqs (frequencies valid-vals)]
+  (let [freqs (frequencies (non-blank-values entries k))]
     (->> freqs
          (sort-by (fn [[v cnt]] [(- cnt) (str v)]))
          (map first)
