@@ -107,6 +107,23 @@
     (ui/apply-theme! :light true)
     (is (= "light" (.getAttribute (.-documentElement js/document) "data-theme"))))
 
+  (testing "apply-theme! updates meta theme-color"
+    (let [meta-el (.createElement js/document "meta")]
+      (.setAttribute meta-el "name" "theme-color")
+      (.setAttribute meta-el "content" "#2563eb")
+      (.appendChild (.-head js/document) meta-el)
+      (try
+        (ui/apply-theme! :auto true)
+        (is (= "#0f172a" (.getAttribute meta-el "content")))
+        (ui/apply-theme! :auto false)
+        (is (= "#f8fafc" (.getAttribute meta-el "content")))
+        (ui/apply-theme! :dark false)
+        (is (= "#0f172a" (.getAttribute meta-el "content")))
+        (ui/apply-theme! :light true)
+        (is (= "#f8fafc" (.getAttribute meta-el "content")))
+        (finally
+          (.remove meta-el)))))
+
   (testing "app-root cycles theme Auto -> Light -> Dark -> Auto"
     (let [rtl (js/require "@testing-library/react")
           render (.-render rtl)

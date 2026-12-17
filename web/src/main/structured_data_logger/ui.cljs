@@ -24,15 +24,26 @@
         (fn? (.-matchMedia js/window))
         (.-matches (.matchMedia js/window "(prefers-color-scheme: dark)")))))
 
+(def theme-colors
+  {:light "#f8fafc"
+   :dark "#0f172a"})
+
 (defn apply-theme!
-  "Applies the resolved theme ('light' or 'dark') to documentElement."
+  "Applies the resolved theme ('light' or 'dark') to documentElement
+   and updates any meta[name=theme-color] tags."
   ([theme]
    (apply-theme! theme (system-prefers-dark?)))
   ([theme prefers-dark?]
    (when (and (exists? js/document) (.-documentElement js/document))
-     (.setAttribute (.-documentElement js/document)
-                    "data-theme"
-                    (name (core/resolve-theme theme prefers-dark?))))))
+     (let [resolved (core/resolve-theme theme prefers-dark?)
+           color (get theme-colors resolved)]
+       (.setAttribute (.-documentElement js/document)
+                      "data-theme"
+                      (name resolved))
+       (doseq [meta-el (array-seq
+                        (.querySelectorAll js/document
+                                           "meta[name=\"theme-color\"]"))]
+         (.setAttribute meta-el "content" color))))))
 
 (defnc settings-view
   [{:keys [config
