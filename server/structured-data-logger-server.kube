@@ -3,6 +3,7 @@ WantedBy=default.target
 
 [Unit]
 Description=structured-data-logger server
+OnFailure=notify-failure@%n.service
 
 [Kube]
 Yaml=structured-data-logger-server.yaml
