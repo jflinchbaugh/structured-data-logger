@@ -6,5 +6,5 @@ cd /app
 exec java \
     --add-opens=java.base/java.nio=ALL-UNNAMED \
     --enable-native-access=ALL-UNNAMED \
-    -server -Xms256m -Xmx256m \
+    -server -Xmx1g \
     -jar /app/app.jar "$@"
