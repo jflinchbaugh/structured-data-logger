@@ -39,6 +39,26 @@
           (= input-type "insertReplacementText")) true
       :else false)))
 
+(defn value-input-mode
+  "Returns \"decimal\" by default or when key-name's history is mostly
+   numeric, and \"text\" when historical values are predominantly text."
+  [all-entries key-name]
+  (let [k-str (core/to-kebab-case key-name)]
+    (if (str/blank? k-str)
+      "decimal"
+      (let [kw (keyword k-str)
+            vals (->> (or all-entries [])
+                      (keep (fn [e] (get-in e [:data kw])))
+                      (remove (fn [v] (or (nil? v) (str/blank? (str v))))))]
+        (if (empty? vals)
+          "decimal"
+          (let [num-count (count (filter (fn [v]
+                                           (some?
+                                            (core/parse-numeric-value v)))
+                                         vals))
+                text-count (- (count vals) num-count)]
+            (if (>= num-count text-count) "decimal" "text")))))))
+
 (defn- make-datalist-focus-handler
   "Returns an :on-input handler that focuses val-input-ref when a known key
    is selected from a datalist."
@@ -50,7 +70,9 @@
                  (not (str/blank? v))
                  known?
                  (.-current val-input-ref))
-        (.focus (.-current val-input-ref))))))
+        (let [el (.-current val-input-ref)]
+          (set! (.-inputMode el) (value-input-mode all-entries v))
+          (.focus el))))))
 
 (defnc gps-button [{:keys [navigator-obj on-coords]}]
   (let [[locating? set-locating?] (hooks/use-state false)
@@ -98,6 +120,7 @@
      (d/input {:ref val-input-ref
                :value (:val item)
                :placeholder "Value"
+               :input-mode (value-input-mode all-entries (:key item))
                :list dl-id
                :on-change
                (fn [e]
@@ -165,6 +188,7 @@
       (d/input {:ref val-input-ref
                 :placeholder "Value (numeric, text)"
                 :value new-key-val
+                :input-mode (value-input-mode all-entries new-key-name)
                 :list "new-key-values-datalist"
                 :on-change (fn [e]
                              (set-new-key-val (.. e -target -value)))})
@@ -194,6 +218,9 @@
                         :class (str "chip " scale-cls)
                         :on-click (fn []
                                     (set-new-key-name k-str)
+                                    (when-let [el (.-current val-input-ref)]
+                                      (set! (.-inputMode el)
+                                            (value-input-mode all-entries k-str)))
                                     (focus-val-input))}
                        k-str)))))))
 

@@ -264,3 +264,92 @@
           (is (not= val-input (.-activeElement js/document))))
         (finally
           ((js/goog.object.get view "unmount")))))))
+
+(deftest value-input-mode-test
+  (let [entries [{:id "1" :timestamp "2026-09-01T10:00:00Z"
+                  :description "a"
+                  :data {:weight 180.5 :pills "aspirin" :bp "120/80"
+                         :blood-pressure "118/78" :mood 4}}
+                 {:id "2" :timestamp "2026-09-02T10:00:00Z"
+                  :description "b"
+                  :data {:weight "181" :pills "ibuprofen"
+                         :mood "good"}}]]
+    (testing "defaults to decimal for blank or unknown keys"
+      (is (= "decimal" (entry-form/value-input-mode entries nil)))
+      (is (= "decimal" (entry-form/value-input-mode entries "")))
+      (is (= "decimal" (entry-form/value-input-mode entries "unknown"))))
+
+    (testing "returns decimal for numeric history"
+      (is (= "decimal" (entry-form/value-input-mode entries "weight"))))
+
+    (testing "returns text for non-numeric history"
+      (is (= "text" (entry-form/value-input-mode entries "pills")))
+      (is (= "text" (entry-form/value-input-mode entries "bp"))))
+
+    (testing "handles mixed history by majority (ties default to decimal)"
+      (is (= "decimal" (entry-form/value-input-mode entries "mood"))))
+
+    (testing "normalizes key names via to-kebab-case"
+      (is (= "text" (entry-form/value-input-mode entries "Blood Pressure"))))
+
+    (testing "entry-kv-row sets inputMode from key history"
+      (let [rtl (js/require "@testing-library/react")
+            render (.-render rtl)
+            screen (.-screen rtl)
+            view-num (render ($ entry-form/entry-kv-row
+                                {:idx 0
+                                 :item {:key "weight" :val "180"}
+                                 :all-entries entries
+                                 :on-change (fn [_ _ _])
+                                 :on-remove (fn [_])}))
+            val-num (.getByPlaceholderText screen "Value")]
+        (try
+          (is (= "decimal" (.getAttribute val-num "inputmode")))
+          (finally
+            ((js/goog.object.get view-num "unmount")))))
+      (let [rtl (js/require "@testing-library/react")
+            render (.-render rtl)
+            screen (.-screen rtl)
+            view-txt (render ($ entry-form/entry-kv-row
+                                {:idx 0
+                                 :item {:key "pills" :val "aspirin"}
+                                 :all-entries entries
+                                 :on-change (fn [_ _ _])
+                                 :on-remove (fn [_])}))
+            val-txt (.getByPlaceholderText screen "Value")]
+        (try
+          (is (= "text" (.getAttribute val-txt "inputmode")))
+          (finally
+            ((js/goog.object.get view-txt "unmount"))))))
+
+    (testing "entry-add-field sets inputMode from new-key-name history"
+      (let [rtl (js/require "@testing-library/react")
+            render (.-render rtl)
+            screen (.-screen rtl)
+            view-def (render ($ entry-form/entry-add-field
+                                {:all-entries entries
+                                 :new-key-name ""
+                                 :set-new-key-name (fn [_])
+                                 :new-key-val ""
+                                 :set-new-key-val (fn [_])
+                                 :on-add (fn [])}))
+            val-def (.getByPlaceholderText screen "Value (numeric, text)")]
+        (try
+          (is (= "decimal" (.getAttribute val-def "inputmode")))
+          (finally
+            ((js/goog.object.get view-def "unmount")))))
+      (let [rtl (js/require "@testing-library/react")
+            render (.-render rtl)
+            screen (.-screen rtl)
+            view-txt (render ($ entry-form/entry-add-field
+                                {:all-entries entries
+                                 :new-key-name "pills"
+                                 :set-new-key-name (fn [_])
+                                 :new-key-val ""
+                                 :set-new-key-val (fn [_])
+                                 :on-add (fn [])}))
+            val-txt (.getByPlaceholderText screen "Value (numeric, text)")]
+        (try
+          (is (= "text" (.getAttribute val-txt "inputmode")))
+          (finally
+            ((js/goog.object.get view-txt "unmount"))))))))
