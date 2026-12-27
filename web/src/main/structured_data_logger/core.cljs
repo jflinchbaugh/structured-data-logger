@@ -162,6 +162,26 @@
                    (some (fn [k] (contains? entry-keys k)) key-set)))
                (or entries [])))))
 
+(defn filter-entries-by-query
+  "Filters entries by case-insensitive substring match against description,
+  timestamp, or any data key/value. Returns all entries when query is blank."
+  [entries query]
+  (if (str/blank? query)
+    (vec (or entries []))
+    (let [q (str/lower-case (str/trim query))
+          matches-str? (fn [s]
+                         (and (some? s)
+                              (str/includes? (str/lower-case (str s)) q)))]
+      (filterv
+       (fn [entry]
+         (or (matches-str? (:description entry))
+             (matches-str? (:timestamp entry))
+             (some (fn [[k v]]
+                     (or (matches-str? (name k))
+                         (matches-str? v)))
+                   (:data entry))))
+       (or entries [])))))
+
 (defn average
   "Computes average of a collection of numbers."
   [coll]

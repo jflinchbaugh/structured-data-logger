@@ -707,3 +707,28 @@
                     240 44 4)]
       (is (= 22.0 (:zero-y crossing)))
       (is (nil? (:zero-y positive))))))
+
+(deftest filter-entries-by-query-test
+  (let [entries [{:id "1"
+                  :timestamp "2026-09-01T08:00:00Z"
+                  :description "Morning Run"
+                  :data {:miles 3.5 :mood "energetic"}}
+                 {:id "2"
+                  :timestamp "2026-09-02T12:30:00Z"
+                  :description "Lunch"
+                  :data {:food "oatmeal"}}]]
+    (testing "blank or nil query returns all entries"
+      (is (= entries (sut/filter-entries-by-query entries nil)))
+      (is (= entries (sut/filter-entries-by-query entries "")))
+      (is (= entries (sut/filter-entries-by-query entries "   "))))
+    (testing "case-insensitive match on description, timestamp, key, value"
+      (is (= ["1"]
+             (mapv :id (sut/filter-entries-by-query entries "morning"))))
+      (is (= ["2"]
+             (mapv :id (sut/filter-entries-by-query entries "2026-09-02"))))
+      (is (= ["1"]
+             (mapv :id (sut/filter-entries-by-query entries "MILES"))))
+      (is (= ["2"]
+             (mapv :id (sut/filter-entries-by-query entries "OATMEAL")))))
+    (testing "non-matching query returns empty vector"
+      (is (= [] (sut/filter-entries-by-query entries "zzzzz"))))))

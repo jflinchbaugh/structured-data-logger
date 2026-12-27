@@ -626,3 +626,149 @@
         (is (nil? (.queryByText screen #"avg change")))
         (finally
           ((js/goog.object.get view "unmount")))))))
+
+(deftest entries-list-view-pagination-and-search-test
+  (let [rtl (js/require "@testing-library/react")
+        render (.-render rtl)
+        screen (.-screen rtl)
+        fire-event (.-fireEvent rtl)
+        entries [{:id "e1"
+                  :timestamp "2026-09-01T10:00:00Z"
+                  :description "Alpha note"
+                  :data {:tag "a"}}
+                 {:id "e2"
+                  :timestamp "2026-09-02T10:00:00Z"
+                  :description "Beta note"
+                  :data {:tag "b"}}
+                 {:id "e3"
+                  :timestamp "2026-09-03T10:00:00Z"
+                  :description "Gamma note"
+                  :data {:tag "c"}}
+                 {:id "e4"
+                  :timestamp "2026-09-04T10:00:00Z"
+                  :description "Delta note"
+                  :data {:tag "d"}}
+                 {:id "e5"
+                  :timestamp "2026-09-05T10:00:00Z"
+                  :description "Epsilon note"
+                  :data {:tag "e"}}]]
+    (testing "paginates entries with Show more button"
+      (let [view (render ($ entries-view/entries-list-view
+                            {:entries entries
+                             :page-size 2}))]
+        (try
+          (let [container (.-container view)]
+            (is (= 2 (.-length (.querySelectorAll container ".entry-list-item"))))
+            (let [btn (.getByText screen "Show more (3 remaining)")]
+              (.click fire-event btn))
+            (is (= 4 (.-length (.querySelectorAll container ".entry-list-item"))))
+            (let [btn (.getByText screen "Show more (1 remaining)")]
+              (.click fire-event btn))
+            (is (= 5 (.-length (.querySelectorAll container ".entry-list-item"))))
+            (is (nil? (.queryByText screen #"Show more"))))
+          (finally
+            ((js/goog.object.get view "unmount"))))))
+
+    (testing "search input filters entries and resets pagination"
+      (let [view (render ($ entries-view/entries-list-view
+                            {:entries entries
+                             :page-size 2}))]
+        (try
+          (let [container (.-container view)
+                input (.getByPlaceholderText screen "Search entries...")]
+            (.click fire-event (.getByText screen "Show more (3 remaining)"))
+            (is (= 4 (.-length (.querySelectorAll container ".entry-list-item"))))
+            (.change fire-event input #js {:target #js {:value "Alpha"}})
+            (is (= 1 (.-length (.querySelectorAll container ".entry-list-item"))))
+            (is (some? (.getByText screen "Alpha note")))
+            (.change fire-event input #js {:target #js {:value ""}})
+            (is (= 2 (.-length (.querySelectorAll container ".entry-list-item")))))
+          (finally
+            ((js/goog.object.get view "unmount"))))))
+
+    (testing "Show all button expands all remaining entries"
+      (let [view (render ($ entries-view/entries-list-view
+                            {:entries entries
+                             :page-size 2}))]
+        (try
+          (let [container (.-container view)]
+            (is (= 2 (.-length (.querySelectorAll container ".entry-list-item"))))
+            (.click fire-event (.getByText screen "Show all"))
+            (is (= 5 (.-length (.querySelectorAll container ".entry-list-item"))))
+            (is (nil? (.queryByText screen #"Show more")))
+            (is (nil? (.queryByText screen "Show all"))))
+          (finally
+            ((js/goog.object.get view "unmount"))))))))
+
+(deftest entries-by-key-view-pagination-test
+  (testing "paginates expanded key group with Show more button"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "k1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "First"
+                    :data {:weight 180}}
+                   {:id "k2"
+                    :timestamp "2026-09-02T10:00:00Z"
+                    :description "Second"
+                    :data {:weight 179}}
+                   {:id "k3"
+                    :timestamp "2026-09-03T10:00:00Z"
+                    :description "Third"
+                    :data {:weight 178}}
+                   {:id "k4"
+                    :timestamp "2026-09-04T10:00:00Z"
+                    :description "Fourth"
+                    :data {:weight 177}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :initial-expanded-key "weight"
+                           :now-fn (fn [] "2026-09-04T12:00:00Z")
+                           :tick-ms 60000
+                           :page-size 2}))]
+      (try
+        (let [container (.-container view)]
+          (is (= 2 (.-length (.querySelectorAll container ".entry-list-item"))))
+          (.click fire-event (.getByText screen "Show more (2 remaining)"))
+          (is (= 4 (.-length (.querySelectorAll container ".entry-list-item"))))
+          (is (nil? (.queryByText screen #"Show more"))))
+        (finally
+          ((js/goog.object.get view "unmount"))))))
+
+  (testing "Show all button expands all entries in key group"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "k1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "First"
+                    :data {:weight 180}}
+                   {:id "k2"
+                    :timestamp "2026-09-02T10:00:00Z"
+                    :description "Second"
+                    :data {:weight 179}}
+                   {:id "k3"
+                    :timestamp "2026-09-03T10:00:00Z"
+                    :description "Third"
+                    :data {:weight 178}}
+                   {:id "k4"
+                    :timestamp "2026-09-04T10:00:00Z"
+                    :description "Fourth"
+                    :data {:weight 177}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :initial-expanded-key "weight"
+                           :now-fn (fn [] "2026-09-04T12:00:00Z")
+                           :tick-ms 60000
+                           :page-size 2}))]
+      (try
+        (let [container (.-container view)]
+          (is (= 2 (.-length (.querySelectorAll container ".entry-list-item"))))
+          (.click fire-event (.getByText screen "Show all"))
+          (is (= 4 (.-length (.querySelectorAll container ".entry-list-item"))))
+          (is (nil? (.queryByText screen "Show all"))))
+        (finally
+          ((js/goog.object.get view "unmount")))))))

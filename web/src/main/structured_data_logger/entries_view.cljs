@@ -6,8 +6,26 @@
             [structured-data-logger.core :as core]
             [structured-data-logger.geolocation :as geo]))
 
+(def default-page-size 50)
+
 (def chevron-right-symbol "\u25B8")
 (def chevron-down-symbol "\u25BE")
+
+(defnc load-more-controls
+  [{:keys [remaining on-show-more on-show-all]}]
+  (when (pos? remaining)
+    (d/div
+     {:class "load-more-container"}
+     (d/button
+      {:type "button"
+       :class "btn btn-secondary load-more-btn"
+       :on-click on-show-more}
+      (str "Show more (" remaining " remaining)"))
+     (d/button
+      {:type "button"
+       :class "btn btn-secondary load-more-all-btn"
+       :on-click on-show-all}
+      "Show all"))))
 
 (defn format-kv
   "Formats a key and value for display. When a key doesn't have a value,
@@ -114,16 +132,37 @@
        (if confirming-delete? "Really?" "Delete"))))))
 
 (defnc entries-list-view
-  [{:keys [entries on-edit on-delete]}]
-  (let [[selected-keys set-selected-keys] (hooks/use-state #{})
+  [{:keys [entries on-edit on-delete page-size]}]
+  (let [eff-page-size (or page-size default-page-size)
+        [selected-keys set-selected-keys] (hooks/use-state #{})
+        [search-query set-search-query] (hooks/use-state "")
+        [visible-count set-visible-count] (hooks/use-state eff-page-size)
         [filters-expanded? set-filters-expanded!] (hooks/use-state false)
-        clean-entries (core/sort-entries-descending entries)
-        all-k (mapv name (core/blended-keys clean-entries))
-        filtered-entries (core/filter-entries-by-keys
-                          clean-entries
-                          selected-keys)]
+        clean-entries (hooks/use-memo
+                       [entries]
+                       (core/sort-entries-descending entries))
+        all-k (hooks/use-memo
+               [clean-entries]
+               (mapv name (core/blended-keys clean-entries)))
+        filtered-entries (-> clean-entries
+                             (core/filter-entries-by-keys selected-keys)
+                             (core/filter-entries-by-query search-query))
+        visible-entries (take visible-count filtered-entries)
+        remaining (- (count filtered-entries) (count visible-entries))]
+    (hooks/use-effect
+     [selected-keys search-query eff-page-size]
+     (set-visible-count eff-page-size)
+     nil)
     (d/div
      {:class "card"}
+     (when (seq clean-entries)
+       (d/input
+        {:type "search"
+         :class "entry-search-input"
+         :placeholder "Search entries..."
+         :aria-label "Search entries"
+         :value search-query
+         :on-change (fn [e] (set-search-query (.. e -target -value)))}))
      (when (seq all-k)
        (d/div
         {:class "entry-filter-bar"}
@@ -166,13 +205,21 @@
                  "Click '+ New' to create one."))
        (if (empty? filtered-entries)
          (d/p {:class "entries-empty-notice"}
-              "No entries match the selected key filters.")
-         (for [entry filtered-entries]
-           ($ entry-list-item
-              {:key (:id entry)
-               :entry entry
-               :on-edit on-edit
-               :on-delete on-delete})))))))
+              "No entries match the selected filters.")
+         (d/div
+          (for [entry visible-entries]
+            ($ entry-list-item
+               {:key (:id entry)
+                :entry entry
+                :on-edit on-edit
+                :on-delete on-delete}))
+          ($ load-more-controls
+             {:remaining remaining
+              :on-show-more (fn []
+                              (set-visible-count
+                               (+ visible-count eff-page-size)))
+              :on-show-all (fn []
+                             (set-visible-count (count filtered-entries)))})))))))
 
 (defnc activity-strip [{:keys [entries now-fn]}]
   (let [now-iso (if now-fn (now-fn) (.toISOString (js/Date.)))
@@ -288,12 +335,17 @@
            on-delete
            on-add-for-key
            now-fn
-           tick-ms]}]
-  (let [[expanded-keys set-expanded-keys]
+           tick-ms
+           page-size]}]
+  (let [eff-page-size (or page-size default-page-size)
+        [expanded-keys set-expanded-keys]
         (hooks/use-state (if initial-expanded-key
                            #{initial-expanded-key}
                            #{}))
-        groups (core/group-entries-by-key entries)]
+        [group-limits set-group-limits] (hooks/use-state {})
+        groups (hooks/use-memo
+                [entries]
+                (core/group-entries-by-key entries))]
     (d/div
      {:class "card"}
      (if (empty? groups)
@@ -378,32 +430,50 @@
                        :latest-timestamp (:timestamp latest)
                        :now-fn now-fn
                        :tick-ms tick-ms}))
-                 (mapcat
-                  (fn [[entry prev-entry]]
-                    (let [elapsed
-                          (when prev-entry
-                            (when-let [secs (core/elapsed-seconds-between
-                                             (:timestamp prev-entry)
-                                             (:timestamp entry))]
-                              (core/format-elapsed-duration secs)))
-                          cur-val (core/entry-numeric-value entry key)
-                          prev-val (when prev-entry
-                                     (core/entry-numeric-value prev-entry key))
-                          value-delta
-                          (when (and (some? cur-val) (some? prev-val))
-                            (core/format-signed-delta (- cur-val prev-val)))
-                          item ($ entry-list-item
-                                  {:key (str key "-" (:id entry))
-                                   :entry entry
-                                   :on-edit on-edit
-                                   :on-delete on-delete})]
-                      (if (or elapsed value-delta)
-                        [item
-                         ($ entry-gap-divider
-                            {:key (str key "-" (:id entry) "-gap")
-                             :elapsed-label elapsed
-                             :value-delta-label value-delta})]
-                        [item])))
-                  (map vector
-                       group-entries
-                       (concat (rest group-entries) [nil])))))))))))))
+                 (let [limit (get group-limits key eff-page-size)
+                       pairs (take limit
+                                   (map vector
+                                        group-entries
+                                        (concat (rest group-entries) [nil])))
+                       remaining (- (count group-entries) (count pairs))]
+                   (d/div
+                    (mapcat
+                     (fn [[entry prev-entry]]
+                       (let [elapsed
+                             (when prev-entry
+                               (when-let [secs (core/elapsed-seconds-between
+                                                (:timestamp prev-entry)
+                                                (:timestamp entry))]
+                                 (core/format-elapsed-duration secs)))
+                             cur-val (core/entry-numeric-value entry key)
+                             prev-val (when prev-entry
+                                        (core/entry-numeric-value
+                                         prev-entry key))
+                             value-delta
+                             (when (and (some? cur-val) (some? prev-val))
+                               (core/format-signed-delta (- cur-val prev-val)))
+                             item ($ entry-list-item
+                                     {:key (str key "-" (:id entry))
+                                      :entry entry
+                                      :on-edit on-edit
+                                      :on-delete on-delete})]
+                         (if (or elapsed value-delta)
+                           [item
+                            ($ entry-gap-divider
+                               {:key (str key "-" (:id entry) "-gap")
+                                :elapsed-label elapsed
+                                :value-delta-label value-delta})]
+                           [item])))
+                     pairs)
+                    ($ load-more-controls
+                       {:remaining remaining
+                        :on-show-more (fn []
+                                        (set-group-limits
+                                         (assoc group-limits
+                                                key
+                                                (+ limit eff-page-size))))
+                        :on-show-all (fn []
+                                       (set-group-limits
+                                        (assoc group-limits
+                                               key
+                                               (count group-entries))))})))))))))))))
