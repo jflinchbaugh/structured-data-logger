@@ -20,12 +20,12 @@
       {:type "button"
        :class "btn btn-secondary load-more-btn"
        :on-click on-show-more}
-      (str "Show more (" remaining " remaining)"))
+      (str "More (" remaining ")"))
      (d/button
       {:type "button"
        :class "btn btn-secondary load-more-all-btn"
        :on-click on-show-all}
-      "Show all"))))
+      "All"))))
 
 (defn format-kv
   "Formats a key and value for display. When a key doesn't have a value,
@@ -83,12 +83,20 @@
                              now-ts))]
       ($ entry-gap-divider
          {:elapsed-label (str (core/format-elapsed-duration since-secs)
-                              " since most recent")}))))
+                              " ago")}))))
 
 (defnc entry-list-item
-  [{:keys [entry on-edit on-delete]}]
-  (let [[confirming-delete? set-confirming-delete!] (hooks/use-state false)
+  [{:keys [entry on-edit on-delete actions-visible? on-toggle-actions]}]
+  (let [controlled? (some? on-toggle-actions)
+        [local-visible? set-local-visible!] (hooks/use-state false)
+        visible? (if controlled? (boolean actions-visible?) local-visible?)
+        [confirming-delete? set-confirming-delete!] (hooks/use-state false)
         delete-btn-ref (hooks/use-ref nil)]
+    (hooks/use-effect
+     [visible?]
+     (when-not visible?
+       (set-confirming-delete! false))
+     nil)
     (hooks/use-effect
      [confirming-delete?]
      (when (and confirming-delete? (exists? js/document))
@@ -100,7 +108,15 @@
          (.addEventListener js/document "click" on-doc-click)
          #(.removeEventListener js/document "click" on-doc-click))))
     (d/div
-     {:class "entry-list-item"}
+     {:class "entry-list-item"
+      :on-click (fn [e]
+                  (let [target (.-target e)]
+                    (when-not (and target
+                                   (fn? (.-closest target))
+                                   (.closest target "a,button"))
+                      (if controlled?
+                        (on-toggle-actions entry)
+                        (set-local-visible! (not local-visible?))))))}
      (d/div
       {:class "entry-content"}
       (d/div
@@ -113,23 +129,24 @@
          (for [[k v] (:data entry)]
            (d/span {:key (str k) :class "badge"}
                    ($ format-kv-component {:k k :v v}))))))
-     (d/div
-      {:class "entry-actions"}
-      (d/a
-       {:class "btn btn-secondary btn-small"
-        :href "#new"
-        :on-click #(when on-edit (on-edit entry))}
-       "Edit")
-      (d/button
-       {:ref delete-btn-ref
-        :class "btn btn-danger btn-small"
-        :on-click (fn []
-                    (if confirming-delete?
-                      (do
-                        (set-confirming-delete! false)
-                        (when on-delete (on-delete entry)))
-                      (set-confirming-delete! true)))}
-       (if confirming-delete? "Really?" "Delete"))))))
+     (when visible?
+       (d/div
+        {:class "entry-actions"}
+        (d/a
+         {:class "btn btn-secondary btn-small"
+          :href "#new"
+          :on-click #(when on-edit (on-edit entry))}
+         "Edit")
+        (d/button
+         {:ref delete-btn-ref
+          :class "btn btn-danger btn-small"
+          :on-click (fn []
+                      (if confirming-delete?
+                        (do
+                          (set-confirming-delete! false)
+                          (when on-delete (on-delete entry)))
+                        (set-confirming-delete! true)))}
+         (if confirming-delete? "Really?" "Delete")))))))
 
 (defnc entries-list-view
   [{:keys [entries on-edit on-delete page-size]}]
@@ -137,6 +154,7 @@
         [selected-keys set-selected-keys] (hooks/use-state #{})
         [search-query set-search-query] (hooks/use-state "")
         [visible-count set-visible-count] (hooks/use-state eff-page-size)
+        [active-entry-id set-active-entry-id] (hooks/use-state nil)
         [filters-expanded? set-filters-expanded!] (hooks/use-state false)
         clean-entries (hooks/use-memo
                        [entries]
@@ -156,49 +174,51 @@
     (d/div
      {:class "card"}
      (when (seq clean-entries)
-       (d/input
-        {:type "search"
-         :class "entry-search-input"
-         :placeholder "Search entries..."
-         :aria-label "Search entries"
-         :value search-query
-         :on-change (fn [e] (set-search-query (.. e -target -value)))}))
-     (when (seq all-k)
+       (d/div
+        {:class "entry-toolbar"}
+        (d/input
+         {:type "search"
+          :class "entry-search-input"
+          :placeholder "Search entries..."
+          :aria-label "Search entries"
+          :value search-query
+          :on-change (fn [e] (set-search-query (.. e -target -value)))})
+        (when (seq all-k)
+          (d/button
+           {:type "button"
+            :class "entry-filter-toggle"
+            :aria-expanded (boolean filters-expanded?)
+            :on-click (fn [] (set-filters-expanded! (not filters-expanded?)))}
+           (d/span
+            {:class "entry-filter-title"}
+            (d/span {:class "entry-filter-chevron"}
+                    (if filters-expanded?
+                      chevron-down-symbol
+                      chevron-right-symbol))
+            (d/span {:class "entry-filter-label"} "Filter by key"))
+           (when (seq selected-keys)
+             (d/span {:class "badge"} (str (count selected-keys))))))))
+     (when (and (seq all-k) filters-expanded?)
        (d/div
         {:class "entry-filter-bar"}
-        (d/button
-         {:type "button"
-          :class "entry-filter-toggle"
-          :aria-expanded (boolean filters-expanded?)
-          :on-click (fn [] (set-filters-expanded! (not filters-expanded?)))}
+        (d/div
+         {:class "chip-row"}
          (d/span
-          {:class "entry-filter-title"}
-          (d/span {:class "entry-filter-chevron"}
-                  (if filters-expanded?
-                    chevron-down-symbol
-                    chevron-right-symbol))
-          (d/span {:class "entry-filter-label"} "Filter by key"))
-         (when (seq selected-keys)
-           (d/span {:class "badge"} (str (count selected-keys)))))
-        (when filters-expanded?
-          (d/div
-           {:class "chip-row"}
-           (d/span
-            {:class (str "chip" (when (empty? selected-keys) " active"))
-             :on-click (fn [] (set-selected-keys #{}))}
-            "All")
-           (for [k all-k]
-             (let [k-str (core/to-kebab-case k)
-                   active? (contains? selected-keys k-str)]
-               (d/span
-                {:key (str "filter-key-" k)
-                 :class (str "chip" (when active? " active"))
-                 :on-click (fn []
-                             (set-selected-keys
-                              (if active?
-                                (disj selected-keys k-str)
-                                (conj selected-keys k-str))))}
-                k-str)))))))
+          {:class (str "chip" (when (empty? selected-keys) " active"))
+           :on-click (fn [] (set-selected-keys #{}))}
+          "All")
+         (for [k all-k]
+           (let [k-str (core/to-kebab-case k)
+                 active? (contains? selected-keys k-str)]
+             (d/span
+              {:key (str "filter-key-" k)
+               :class (str "chip" (when active? " active"))
+               :on-click (fn []
+                           (set-selected-keys
+                            (if active?
+                              (disj selected-keys k-str)
+                              (conj selected-keys k-str))))}
+              k-str))))))
      (if (empty? clean-entries)
        (d/p {:class "entries-empty-notice"}
             (str "No journal entries recorded yet. "
@@ -211,6 +231,11 @@
             ($ entry-list-item
                {:key (:id entry)
                 :entry entry
+                :actions-visible? (= active-entry-id (:id entry))
+                :on-toggle-actions
+                (fn [e]
+                  (set-active-entry-id
+                   (if (= active-entry-id (:id e)) nil (:id e))))
                 :on-edit on-edit
                 :on-delete on-delete}))
           ($ load-more-controls
@@ -343,6 +368,7 @@
                            #{initial-expanded-key}
                            #{}))
         [group-limits set-group-limits] (hooks/use-state {})
+        [active-item-key set-active-item-key] (hooks/use-state nil)
         groups (hooks/use-memo
                 [entries]
                 (core/group-entries-by-key entries))]
@@ -407,24 +433,21 @@
                     {:class "key-group-since-latest"}
                     (when iv-stats
                       (d/span {:class "entry-elapsed"}
-                              (str (core/format-elapsed-duration
-                                    (:median iv-stats))
-                                   " median between entries")))
+                              (str "median "
+                                   (core/format-elapsed-duration
+                                    (:median iv-stats)))))
                     (when (and iv-stats (> (:count iv-stats) 1))
                       (d/span {:class "entry-elapsed"}
-                              (str "min "
-                                   (core/format-elapsed-duration
+                              (str (core/format-elapsed-duration
                                     (:min iv-stats))
-                                   " / max "
+                                   "\u2013"
                                    (core/format-elapsed-duration
                                     (:max iv-stats)))))
                     (when tw-avg
                       (d/span {:class "entry-elapsed"}
-                              (str (core/format-number tw-avg)
-                                   " time-weighted avg")))
+                              (str "avg " (core/format-number tw-avg))))
                     (when rate-label
-                      (d/span {:class "entry-elapsed"}
-                              (str rate-label " avg change")))))
+                      (d/span {:class "entry-elapsed"} rate-label))))
                  ($ activity-strip {:entries group-entries :now-fn now-fn})
                  ($ numeric-sparkline {:points sparkline-pts})
                  (when latest
@@ -454,9 +477,18 @@
                              value-delta
                              (when (and (some? cur-val) (some? prev-val))
                                (core/format-signed-delta (- cur-val prev-val)))
+                             item-key (str key "-" (:id entry))
                              item ($ entry-list-item
-                                     {:key (str key "-" (:id entry))
+                                     {:key item-key
                                       :entry entry
+                                      :actions-visible?
+                                      (= active-item-key item-key)
+                                      :on-toggle-actions
+                                      (fn [_]
+                                        (set-active-item-key
+                                         (if (= active-item-key item-key)
+                                           nil
+                                           item-key)))
                                       :on-edit on-edit
                                       :on-delete on-delete})]
                          (if (or elapsed value-delta)

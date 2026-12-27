@@ -60,6 +60,9 @@
                            :on-edit #(reset! edited %)
                            :on-delete #(reset! deleted %)}))]
       (try
+        (is (nil? (.queryByText screen "Edit")))
+        (is (nil? (.queryByText screen "Delete")))
+        (.click fire-event (.getByText screen "Morning run"))
         (let [container (.-container view)
               item (.querySelector container ".entry-list-item")
               content (.querySelector item ".entry-content")
@@ -78,7 +81,7 @@
         (.click fire-event (.getByText screen "Delete"))
         (is (nil? @deleted))
         (is (some? (.getByText screen "Really?")))
-        (.click fire-event (.getByText screen "Morning run"))
+        (.click fire-event js/document.body)
         (is (nil? @deleted))
         (is (nil? (.queryByText screen "Really?")))
         (is (some? (.getByText screen "Delete")))
@@ -345,7 +348,7 @@
                              :on-delete (fn [_])}))]
         (let [food-btn (.closest (.getByText screen "food") "button")]
           (.click fire-event food-btn)
-          (let [since-el (.getByText screen "5s since most recent")
+          (let [since-el (.getByText screen "5s ago")
                 newer (.getByText screen "Newer food entry")]
             (is (some? since-el))
             (is (some? (.closest since-el ".entry-gap-divider")))
@@ -355,7 +358,7 @@
           (js/setTimeout
            (fn []
              (try
-               (is (some? (.getByText screen "15s since most recent")))
+               (is (some? (.getByText screen "15s ago")))
                (finally
                  ((js/goog.object.get view "unmount"))
                  (done))))
@@ -430,12 +433,12 @@
                            :now-fn (fn [] "2026-09-05T10:00:05Z")}))]
       (try
         (.click fire-event (.closest (.getByText screen "food") "button"))
-        (is (some? (.getByText screen "5s since most recent")))
-        (is (some? (.getByText screen "2d median between entries")))
-        (is (some? (.getByText screen "min 1d / max 3d")))
+        (is (some? (.getByText screen "5s ago")))
+        (is (some? (.getByText screen "median 2d")))
+        (is (some? (.getByText screen "1d\u20133d")))
         (.click fire-event (.closest (.getByText screen "mood") "button"))
-        (is (some? (.getByText screen "4d since most recent")))
-        (is (= 1 (count (.getAllByText screen #"median between entries"))))
+        (is (some? (.getByText screen "4d ago")))
+        (is (= 1 (count (.getAllByText screen #"^median "))))
         (finally
           ((js/goog.object.get view "unmount")))))))
 
@@ -597,8 +600,8 @@
           (is (= 4 (.compareDocumentPosition (first dividers) newer)))
           (is (= 4 (.compareDocumentPosition newer (second dividers))))
           (is (= 4 (.compareDocumentPosition (second dividers) older)))
-          (is (some? (.getByText screen "179 time-weighted avg")))
-          (is (some? (.getByText screen "-2/d avg change")))
+          (is (some? (.getByText screen "avg 179")))
+          (is (some? (.getByText screen "-2/d")))
           (is (some? (.getByText screen "1d")))
           (is (some? (.getByText screen "-2"))))
         (finally
@@ -622,8 +625,8 @@
                            :now-fn (fn [] "2026-09-02T12:00:00Z")
                            :tick-ms 60000}))]
       (try
-        (is (nil? (.queryByText screen #"time-weighted avg")))
-        (is (nil? (.queryByText screen #"avg change")))
+        (is (nil? (.queryByText screen #"^avg ")))
+        (is (nil? (.queryByText screen #"/d$")))
         (finally
           ((js/goog.object.get view "unmount")))))))
 
@@ -659,13 +662,13 @@
         (try
           (let [container (.-container view)]
             (is (= 2 (.-length (.querySelectorAll container ".entry-list-item"))))
-            (let [btn (.getByText screen "Show more (3 remaining)")]
+            (let [btn (.getByText screen "More (3)")]
               (.click fire-event btn))
             (is (= 4 (.-length (.querySelectorAll container ".entry-list-item"))))
-            (let [btn (.getByText screen "Show more (1 remaining)")]
+            (let [btn (.getByText screen "More (1)")]
               (.click fire-event btn))
             (is (= 5 (.-length (.querySelectorAll container ".entry-list-item"))))
-            (is (nil? (.queryByText screen #"Show more"))))
+            (is (nil? (.queryByText screen #"^More \("))))
           (finally
             ((js/goog.object.get view "unmount"))))))
 
@@ -676,7 +679,7 @@
         (try
           (let [container (.-container view)
                 input (.getByPlaceholderText screen "Search entries...")]
-            (.click fire-event (.getByText screen "Show more (3 remaining)"))
+            (.click fire-event (.getByText screen "More (3)"))
             (is (= 4 (.-length (.querySelectorAll container ".entry-list-item"))))
             (.change fire-event input #js {:target #js {:value "Alpha"}})
             (is (= 1 (.-length (.querySelectorAll container ".entry-list-item"))))
@@ -693,10 +696,10 @@
         (try
           (let [container (.-container view)]
             (is (= 2 (.-length (.querySelectorAll container ".entry-list-item"))))
-            (.click fire-event (.getByText screen "Show all"))
+            (.click fire-event (.getByText screen "All"))
             (is (= 5 (.-length (.querySelectorAll container ".entry-list-item"))))
-            (is (nil? (.queryByText screen #"Show more")))
-            (is (nil? (.queryByText screen "Show all"))))
+            (is (nil? (.queryByText screen #"^More \(")))
+            (is (nil? (.queryByText screen "All"))))
           (finally
             ((js/goog.object.get view "unmount"))))))))
 
@@ -731,9 +734,9 @@
       (try
         (let [container (.-container view)]
           (is (= 2 (.-length (.querySelectorAll container ".entry-list-item"))))
-          (.click fire-event (.getByText screen "Show more (2 remaining)"))
+          (.click fire-event (.getByText screen "More (2)"))
           (is (= 4 (.-length (.querySelectorAll container ".entry-list-item"))))
-          (is (nil? (.queryByText screen #"Show more"))))
+          (is (nil? (.queryByText screen #"^More \("))))
         (finally
           ((js/goog.object.get view "unmount"))))))
 
@@ -767,9 +770,9 @@
       (try
         (let [container (.-container view)]
           (is (= 2 (.-length (.querySelectorAll container ".entry-list-item"))))
-          (.click fire-event (.getByText screen "Show all"))
+          (.click fire-event (.getByText screen "All"))
           (is (= 4 (.-length (.querySelectorAll container ".entry-list-item"))))
-          (is (nil? (.queryByText screen "Show all"))))
+          (is (nil? (.queryByText screen "All"))))
         (finally
           ((js/goog.object.get view "unmount")))))))
 
@@ -806,9 +809,32 @@
         (is (some? (.getByText screen "max 60")))
         (is (some? (.getByText screen "latest 60")))
         (is (nil? (.queryByText screen #"Last ")))
-        (.click fire-event (.getByText screen "Show all"))
+        (.click fire-event (.getByText screen "All"))
         (is (some? (.getByText screen "min 10")))
         (is (some? (.getByText screen "max 200")))
         (is (some? (.getByText screen "latest 60")))
+        (finally
+          ((js/goog.object.get view "unmount")))))))
+
+(deftest single-active-entry-actions-test
+  (testing "clicking another entry hides edit/delete buttons on others"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "e1"
+                    :timestamp "2026-09-01T10:00:00Z"
+                    :description "First"}
+                   {:id "e2"
+                    :timestamp "2026-09-02T10:00:00Z"
+                    :description "Second"}]
+          view (render ($ entries-view/entries-list-view {:entries entries}))]
+      (try
+        (.click fire-event (.getByText screen "First"))
+        (is (= 1 (.-length (.getAllByText screen "Edit"))))
+        (.click fire-event (.getByText screen "Second"))
+        (is (= 1 (.-length (.getAllByText screen "Edit"))))
+        (.click fire-event (.getByText screen "Second"))
+        (is (nil? (.queryByText screen "Edit")))
         (finally
           ((js/goog.object.get view "unmount")))))))

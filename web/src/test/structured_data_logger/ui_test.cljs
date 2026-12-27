@@ -309,7 +309,7 @@
         (let [nav (.querySelector (.-container view) ".nav-tabs")]
           (is (not (.includes (.-textContent nav) "Dashboard"))))
         (.click fire-event (.getByText screen "Sync / Settings"))
-        (.click fire-event (.getByText screen "Open Analytics Dashboard"))
+        (.click fire-event (.getByText screen "Analytics Dashboard"))
         (is (some? (.getByText screen "SCI Analytics Dashboard")))
         (finally
           ((js/goog.object.get view "unmount"))

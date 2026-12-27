@@ -346,11 +346,12 @@ input:focus, select:focus, textarea:focus {
 }
 
 .entry-filter-toggle {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
+  flex-shrink: 0;
+  white-space: nowrap;
+  display: inline-flex;
   align-items: center;
-  padding: 4px 0;
+  gap: 6px;
+  padding: 6px 8px;
   background: transparent;
   border: none;
   cursor: pointer;
@@ -381,9 +382,16 @@ input:focus, select:focus, textarea:focus {
   color: var(--muted);
 }
 
-.entry-search-input {
-  width: 100%;
+.entry-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin-bottom: 10px;
+}
+
+.entry-search-input {
+  flex: 1;
+  min-width: 0;
 }
 
 .load-more-container {
@@ -469,6 +477,7 @@ input:focus, select:focus, textarea:focus {
   gap: 12px;
   border-bottom: 1px solid var(--border);
   padding: 12px 0;
+  cursor: pointer;
 }
 .entry-list-item:last-child {
   border-bottom: none;

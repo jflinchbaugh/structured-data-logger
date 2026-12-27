@@ -80,7 +80,7 @@
                  "Synced")))
       (d/div
        {:class "form-group"}
-       (d/label "Sync ID / Device ID")
+       (d/label "Sync ID")
        (d/input {:value user-id
                  :placeholder "e.g. my-device"
                  :on-change (fn [e]
@@ -88,7 +88,7 @@
 
       (d/div
        {:class "form-group"}
-       (d/label "Email Address (Username)")
+       (d/label "Email")
        (d/input {:type "email"
                  :value username
                  :placeholder "user@example.com"
@@ -167,7 +167,7 @@
         :on-click (fn []
                     (when on-open-dashboard
                       (on-open-dashboard)))}
-       "Open Analytics Dashboard"))
+       "Analytics Dashboard"))
 
      (d/div {:class "build-info"}
             (str "Build: " version/build-date)))))
