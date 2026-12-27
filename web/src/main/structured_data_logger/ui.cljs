@@ -53,6 +53,7 @@
            on-save-config
            on-register
            on-sync
+           on-open-dashboard
            sync-status]}]
   (let [[user-id set-user-id]
         (hooks/use-state (or (:user-id config) ""))
@@ -156,6 +157,17 @@
         (d/option {:value "new"} "+ New")
         (d/option {:value "dashboard"} "Dashboard")
         (d/option {:value "settings"} "Sync / Settings"))))
+
+     (d/div
+      {:class "settings-section"}
+      (d/h4 {:class "settings-section-title"} "Tools")
+      (d/a
+       {:class "btn btn-secondary"
+        :href "#dashboard"
+        :on-click (fn []
+                    (when on-open-dashboard
+                      (on-open-dashboard)))}
+       "Open Analytics Dashboard"))
 
      (d/div {:class "build-info"}
             (str "Build: " version/build-date)))))
@@ -497,11 +509,6 @@
                           (navigate-to! :new))}
              "+ New")
         (d/a {:class (str "tab-btn"
-                          (when (= active-tab :dashboard) " active"))
-              :href "#dashboard"
-              :on-click #(navigate-to! :dashboard)}
-             "Dashboard")
-        (d/a {:class (str "tab-btn"
                           (when (= active-tab :settings) " active"))
               :href "#settings"
               :on-click #(navigate-to! :settings)}
@@ -586,6 +593,7 @@
                   {:pending-ops queued-ops
                    :status-msg "Settings saved. Syncing full history..."})))
              :on-register do-register!
-             :on-sync do-sync!})
+             :on-sync do-sync!
+             :on-open-dashboard (fn [] (navigate-to! :dashboard))})
 
          nil)))))

@@ -297,3 +297,20 @@
             (finally
               ((js/goog.object.get view "unmount"))
               (.clear js/localStorage))))))))
+
+(deftest dashboard-moved-to-settings-test
+  (testing "Dashboard is not in nav-tabs and is accessible from Settings"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          view (render ($ ui/app-root))]
+      (try
+        (let [nav (.querySelector (.-container view) ".nav-tabs")]
+          (is (not (.includes (.-textContent nav) "Dashboard"))))
+        (.click fire-event (.getByText screen "Sync / Settings"))
+        (.click fire-event (.getByText screen "Open Analytics Dashboard"))
+        (is (some? (.getByText screen "SCI Analytics Dashboard")))
+        (finally
+          ((js/goog.object.get view "unmount"))
+          (.clear js/localStorage))))))
