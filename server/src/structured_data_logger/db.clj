@@ -266,32 +266,69 @@
            :entries (vec (sort-by :timestamp
                                   (filterv valid-entry? entries)))})))))
 
-(defn- apply-op-to-entry-map
-  [entry-map op]
-  (let [op-type (name (or (:op op) "put"))]
-    (case op-type
-      "delete"
-      (let [target-id (or (:id op) (get-in op [:entry :id]))]
-        (if (and (string? target-id) (not (str/blank? target-id)))
-          (dissoc entry-map target-id)
-          entry-map))
+(defn- net-ops-by-entry-id
+  [ops]
+  (reduce (fn [acc op]
+            (let [op-type (name (or (:op op) "put"))
+                  eid (if (= "delete" op-type)
+                        (or (:id op) (get-in op [:entry :id]))
+                        (get-in op [:entry :id]))]
+              (if (and (string? eid) (not (str/blank? eid)))
+                (assoc acc eid op)
+                acc)))
+          {}
+          ops))
 
-      "put"
-      (let [entry (:entry op)]
-        (if (valid-entry? entry)
-          (assoc entry-map (:id entry) entry)
-          entry-map))
+(defn- build-incremental-tx-data
+  [db journal-id new-last-tx-id updated-log ops]
+  (let [net-ops (net-ops-by-entry-id ops)
+        {:keys [put-entities retractions]}
+        (reduce-kv
+         (fn [{:keys [put-entities retractions]} eid op]
+           (let [op-type (name (or (:op op) "put"))]
+             (case op-type
+               "delete"
+               (if (d/q '[:find ?e .
+                          :in $ ?eid
+                          :where [?e :entry/id ?eid]]
+                        db eid)
+                 {:put-entities put-entities
+                  :retractions (conj retractions
+                                     [:db.fn/retractEntity [:entry/id eid]])}
+                 {:put-entities put-entities
+                  :retractions retractions})
 
-      entry-map)))
+               "put"
+               (let [new-entity (entry->datahike-entity (:entry op))
+                     existing (when (d/q '[:find ?e .
+                                           :in $ ?eid
+                                           :where [?e :entry/id ?eid]]
+                                         db eid)
+                                (d/pull db '[*] [:entry/id eid]))
+                     attr-retractions
+                     (if (:db/id existing)
+                       (reduce-kv
+                        (fn [acc k v]
+                          (if (and (= "entry.data" (namespace k))
+                                   (not (contains? new-entity k)))
+                            (conj acc [:db/retract [:entry/id eid] k v])
+                            acc))
+                        []
+                        existing)
+                       [])]
+                 {:put-entities (conj put-entities new-entity)
+                  :retractions (into retractions attr-retractions)})
 
-(defn- apply-ops-to-entries
-  [entries ops]
-  (let [entry-map (into {}
-                        (comp (filter valid-entry?)
-                              (map (fn [e] [(:id e) e])))
-                        (or entries []))
-        updated (reduce apply-op-to-entry-map entry-map ops)]
-    (vec (sort-by :timestamp (vals updated)))))
+               {:put-entities put-entities
+                :retractions retractions})))
+         {:put-entities [] :retractions []}
+         net-ops)
+        journal-tx (cond-> {:journal/id journal-id
+                            :journal/last-tx-id new-last-tx-id
+                            :journal/tx-log (pr-str updated-log)}
+                     (seq put-entities)
+                     (assoc :journal/entries put-entities))]
+    (into [journal-tx] retractions)))
 
 (defn record-transactions!
   "Records new sync operations for journal-id and updates entries/tx-log."
@@ -319,12 +356,7 @@
       (if (empty? unseen-ops)
         {:last-tx-id start-tx-id
          :tx-log tx-log}
-        (let [entries-entity (d/pull @c
-                                     '[{:journal/entries [*]}]
-                                     [:journal/id journal-id])
-              current-entries (mapv datahike-entity->entry
-                                    (or (:journal/entries entries-entity) []))
-              now-str (str (t/instant))
+        (let [now-str (str (t/instant))
               indexed-txs (map-indexed
                            (fn [idx op]
                              (let [tid (+ start-tx-id (inc idx))
@@ -336,16 +368,11 @@
                            unseen-ops)
               new-last-tx-id (+ start-tx-id (count unseen-ops))
               updated-log (into tx-log indexed-txs)
-              sorted-entries (apply-ops-to-entries current-entries indexed-txs)]
-          (d/transact c
-                      [{:journal/id journal-id
-                        :journal/last-tx-id new-last-tx-id
-                        :journal/tx-log (pr-str updated-log)
-                        :journal/entries (mapv entry->datahike-entity
-                                               sorted-entries)}])
+              tx-data (build-incremental-tx-data
+                       @c journal-id new-last-tx-id updated-log indexed-txs)]
+          (d/transact c tx-data)
           {:last-tx-id new-last-tx-id
-           :tx-log updated-log
-           :entries sorted-entries})))))
+           :tx-log updated-log})))))
 
 (defn storage-summary
   "Returns a summary map of current database state: journal count,

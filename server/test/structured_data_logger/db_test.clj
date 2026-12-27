@@ -164,7 +164,7 @@
                   {:client-tx-id "tx-3" :op "put" :entry e1-updated}
                   {:client-tx-id "tx-4" :op "delete" :id "e-2"}])]
         (is (= 4 (:last-tx-id res)))
-        (is (= [e1-updated] (:entries res))))
+        (is (= [e1-updated] (:entries (db/get-journal "user-opt")))))
       (let [transact-calls (atom 0)
             orig-transact d/transact]
         (with-redefs [d/transact (fn [& args]
@@ -186,6 +186,58 @@
       (finally
         (db/disconnect!)))))
 
+(deftest record-transactions-incremental-test
+  (testing "only transacts changed/deleted entries and handles attr removal"
+    (try
+      (db/connect! ":memory")
+      (db/register-journal! "user-inc" "inc@example.com" "pw123")
+      (db/record-transactions!
+       "user-inc"
+       [{:client-tx-id "tx-1"
+         :op "put"
+         :entry {:id "e-1"
+                 :timestamp "2026-10-31T10:00:00Z"
+                 :description "First"
+                 :data {:a 1 :b 2}}}
+        {:client-tx-id "tx-2"
+         :op "put"
+         :entry {:id "e-2"
+                 :timestamp "2026-10-31T11:00:00Z"
+                 :description "Second"
+                 :data {:c 3}}}])
+      (let [captured (atom nil)
+            orig-transact d/transact]
+        (with-redefs [d/transact (fn [conn tx-data]
+                                   (reset! captured tx-data)
+                                   (orig-transact conn tx-data))]
+          (db/record-transactions!
+           "user-inc"
+           [{:client-tx-id "tx-3"
+             :op "put"
+             :entry {:id "e-3"
+                     :timestamp "2026-10-31T12:00:00Z"
+                     :description "Third"}}]))
+        (let [journal-tx (first @captured)]
+          (is (= 1 (count (:journal/entries journal-tx))))))
+      (db/record-transactions!
+       "user-inc"
+       [{:client-tx-id "tx-4"
+         :op "put"
+         :entry {:id "e-1"
+                 :timestamp "2026-10-31T10:00:00Z"
+                 :description "First"
+                 :data {:a 10}}}])
+      (let [entries (:entries (db/get-journal "user-inc"))
+            e1 (first (filter (fn [e] (= "e-1" (:id e))) entries))]
+        (is (= {:a 10} (:data e1))))
+      (db/record-transactions!
+       "user-inc"
+       [{:client-tx-id "tx-5" :op "delete" :id "e-2"}])
+      (is (= ["e-1" "e-3"]
+             (mapv :id (:entries (db/get-journal "user-inc")))))
+      (finally
+        (db/disconnect!)))))
+
 (deftest recount-test
   (testing "recount! runs on an active connection and preserves data"
     (try
@@ -202,5 +254,57 @@
         (is (map? census))
         (is (= ["e-rc-1"]
                (mapv :id (:entries (db/get-journal "user-rc"))))))
+      (finally
+        (db/disconnect!)))))
+
+(deftest record-transactions-incremental-test
+  (testing "only transacts changed/deleted entries and handles attr removal"
+    (try
+      (db/connect! ":memory")
+      (db/register-journal! "user-inc" "inc@example.com" "pw123")
+      (db/record-transactions!
+       "user-inc"
+       [{:client-tx-id "tx-1"
+         :op "put"
+         :entry {:id "e-1"
+                 :timestamp "2026-10-31T10:00:00Z"
+                 :description "First"
+                 :data {:a 1 :b 2}}}
+        {:client-tx-id "tx-2"
+         :op "put"
+         :entry {:id "e-2"
+                 :timestamp "2026-10-31T11:00:00Z"
+                 :description "Second"
+                 :data {:c 3}}}])
+      (let [captured (atom nil)
+            orig-transact d/transact]
+        (with-redefs [d/transact (fn [conn tx-data]
+                                   (reset! captured tx-data)
+                                   (orig-transact conn tx-data))]
+          (db/record-transactions!
+           "user-inc"
+           [{:client-tx-id "tx-3"
+             :op "put"
+             :entry {:id "e-3"
+                     :timestamp "2026-10-31T12:00:00Z"
+                     :description "Third"}}]))
+        (let [journal-tx (first @captured)]
+          (is (= 1 (count (:journal/entries journal-tx))))))
+      (db/record-transactions!
+       "user-inc"
+       [{:client-tx-id "tx-4"
+         :op "put"
+         :entry {:id "e-1"
+                 :timestamp "2026-10-31T10:00:00Z"
+                 :description "First"
+                 :data {:a 10}}}])
+      (let [entries (:entries (db/get-journal "user-inc"))
+            e1 (first (filter (fn [e] (= "e-1" (:id e))) entries))]
+        (is (= {:a 10} (:data e1))))
+      (db/record-transactions!
+       "user-inc"
+       [{:client-tx-id "tx-5" :op "delete" :id "e-2"}])
+      (is (= ["e-1" "e-3"]
+             (mapv :id (:entries (db/get-journal "user-inc")))))
       (finally
         (db/disconnect!)))))
