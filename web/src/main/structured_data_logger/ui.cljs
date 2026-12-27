@@ -205,6 +205,7 @@
                               :username ""
                               :password ""}))
         [sync-status set-sync-status] (hooks/use-state nil)
+        [storage-error set-storage-error] (hooks/use-state nil)
         [theme set-theme]
         (hooks/use-state (fn [] (core/normalize-theme (ls/get-item :theme))))
         syncing-ref (hooks/use-ref false)
@@ -216,14 +217,25 @@
            :last-tx-id last-tx-id
            :config config})
 
-    (let [save-local!
+    (let [persist-item!
+          (fn [k v]
+            (let [res (ls/set-item! k v)]
+              (if (false? (:ok res))
+                (set-storage-error
+                 (str "Unable to save locally (storage may be full): "
+                      (:error res)))
+                (when (= k :journal-entries)
+                  (set-storage-error nil)))
+              res))
+
+          save-local!
           (fn [new-entries new-ops]
             (let [clean-entries (filterv core/valid-entry? (or new-entries []))]
               (set-entries clean-entries)
-              (ls/set-item! :journal-entries clean-entries)
+              (persist-item! :journal-entries clean-entries)
               (when new-ops
                 (set-pending-ops new-ops)
-                (ls/set-item! :pending-ops new-ops))))
+                (persist-item! :pending-ops new-ops))))
 
           do-sync!
           (fn [& [status-msg force-since-tx-id]]
@@ -279,10 +291,10 @@
                               (set-entries clean)
                               (set-pending-ops (:pending-ops reconciled))
                               (set-last-tx-id server-last-tx)
-                              (ls/set-item! :journal-entries clean)
-                              (ls/set-item! :pending-ops
-                                            (:pending-ops reconciled))
-                              (ls/set-item! :last-tx-id server-last-tx)
+                              (persist-item! :journal-entries clean)
+                              (persist-item! :pending-ops
+                                             (:pending-ops reconciled))
+                              (persist-item! :last-tx-id server-last-tx)
                               (set-sync-status
                                (str "Synced successfully at "
                                     (core/now-iso-str))))
@@ -494,6 +506,16 @@
               :href "#settings"
               :on-click #(navigate-to! :settings)}
              "Sync / Settings"))
+
+       (when storage-error
+         (d/div
+          {:class "storage-error-banner" :role "alert"}
+          (d/span storage-error)
+          (d/button
+           {:type "button"
+            :class "btn btn-secondary btn-small"
+            :on-click (fn [] (set-storage-error nil))}
+           "Dismiss")))
 
        (case active-tab
          :entries

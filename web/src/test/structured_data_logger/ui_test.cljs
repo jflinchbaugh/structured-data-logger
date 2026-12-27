@@ -2,7 +2,8 @@
   (:require [cljs.test :refer [deftest is testing]]
             [helix.core :refer [$]]
             [structured-data-logger.test-support]
-            [structured-data-logger.ui :as ui]))
+            [structured-data-logger.ui :as ui]
+            [structured-data-logger.localstorage :as ls]))
 
 (deftest window-tab-hash-test
   (testing "current-window-tab defaults to :entries when window has no hash"
@@ -257,4 +258,42 @@
             (when (exists? js/window)
               (set! (.-hash (.-location js/window)) ""))
             (when (exists? js/localStorage)
+              (.clear js/localStorage))))))))
+
+(deftest localstorage-error-banner-test
+  (testing "ls/set-item! returns {:ok true} or {:ok false :error ...}"
+    (is (= {:ok true} (ls/set-item! :test-ok {:a 1})))
+    (.removeItem js/localStorage ":test-ok")
+    (let [proto (js/Object.getPrototypeOf js/localStorage)
+          orig-set-item (.-setItem proto)]
+      (try
+        (set! (.-setItem proto)
+              (fn [_ _] (throw (js/Error. "QuotaExceededError"))))
+        (is (= {:ok false :error "QuotaExceededError"}
+               (ls/set-item! :test-fail {:a 1})))
+        (finally
+          (set! (.-setItem proto) orig-set-item)))))
+
+  (testing "app-root shows dismissible alert when localStorage write fails"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)]
+      (with-redefs [ls/set-item! (fn [_ _]
+                                   {:ok false :error "QuotaExceededError"})]
+        (let [view (render ($ ui/app-root))]
+          (try
+            (.click fire-event (.getByText screen "+ New"))
+            (.change fire-event
+                     (.getByPlaceholderText
+                      screen "e.g. Morning vitamins, jogged 3 miles")
+                     #js {:target #js {:value "Test entry"}})
+            (.click fire-event (.getByText screen "Save Entry"))
+            (let [alert (.getByRole screen "alert")]
+              (is (some? alert))
+              (is (.includes (.-textContent alert) "QuotaExceededError")))
+            (.click fire-event (.getByText screen "Dismiss"))
+            (is (nil? (.queryByRole screen "alert")))
+            (finally
+              ((js/goog.object.get view "unmount"))
               (.clear js/localStorage))))))))

@@ -12,4 +12,7 @@
   [k v]
   (try
     (.setItem js/localStorage (str k) (pr-str v))
-    (catch :default _ nil)))
+    {:ok true}
+    (catch :default e
+      {:ok false
+       :error (or (.-message e) (str e))})))

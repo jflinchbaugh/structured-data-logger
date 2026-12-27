@@ -402,6 +402,20 @@ input:focus, select:focus, textarea:focus {
   white-space: nowrap;
 }
 
+.storage-error-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--danger);
+  background: var(--subtle-hover-bg);
+  color: var(--danger);
+  font-size: 0.875rem;
+}
+
 .badge {
   display: inline-block;
   padding: 2px 8px;
