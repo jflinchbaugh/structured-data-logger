@@ -772,3 +772,43 @@
           (is (nil? (.queryByText screen "Show all"))))
         (finally
           ((js/goog.object.get view "unmount")))))))
+
+(deftest numeric-sparkline-window-test
+  (testing "sparkline reflects only entries currently shown by pager"
+    (let [rtl (js/require "@testing-library/react")
+          render (.-render rtl)
+          screen (.-screen rtl)
+          fire-event (.-fireEvent rtl)
+          entries [{:id "w1"
+                    :timestamp "2026-09-01T00:00:00Z"
+                    :description "First"
+                    :data {:weight 10}}
+                   {:id "w2"
+                    :timestamp "2026-09-02T00:00:00Z"
+                    :description "Second"
+                    :data {:weight 200}}
+                   {:id "w3"
+                    :timestamp "2026-09-03T00:00:00Z"
+                    :description "Third"
+                    :data {:weight 50}}
+                   {:id "w4"
+                    :timestamp "2026-09-04T00:00:00Z"
+                    :description "Fourth"
+                    :data {:weight 60}}]
+          view (render ($ entries-view/entries-by-key-view
+                          {:entries entries
+                           :initial-expanded-key "weight"
+                           :now-fn (fn [] "2026-09-05T12:00:00Z")
+                           :tick-ms 60000
+                           :page-size 2}))]
+      (try
+        (is (some? (.getByText screen "min 50")))
+        (is (some? (.getByText screen "max 60")))
+        (is (some? (.getByText screen "latest 60")))
+        (is (nil? (.queryByText screen #"Last ")))
+        (.click fire-event (.getByText screen "Show all"))
+        (is (some? (.getByText screen "min 10")))
+        (is (some? (.getByText screen "max 200")))
+        (is (some? (.getByText screen "latest 60")))
+        (finally
+          ((js/goog.object.get view "unmount")))))))

@@ -383,8 +383,11 @@
               (d/span {:class "badge"} (str (count group-entries)))))
             (when expanded?
               (let [latest (first group-entries)
+                    limit (get group-limits key eff-page-size)
+                    visible-entries (vec (take limit group-entries))
                     iv-stats (core/interval-stats group-entries)
                     num-pts (core/numeric-series group-entries key)
+                    sparkline-pts (core/numeric-series visible-entries key)
                     tw-avg (core/time-weighted-average num-pts)
                     rate-per-sec (core/rate-of-change-per-second num-pts)
                     rate-span (when (>= (count num-pts) 2)
@@ -423,15 +426,14 @@
                       (d/span {:class "entry-elapsed"}
                               (str rate-label " avg change")))))
                  ($ activity-strip {:entries group-entries :now-fn now-fn})
-                 ($ numeric-sparkline {:points num-pts})
+                 ($ numeric-sparkline {:points sparkline-pts})
                  (when latest
                    ($ since-latest-divider
                       {:key (str key "-since-latest")
                        :latest-timestamp (:timestamp latest)
                        :now-fn now-fn
                        :tick-ms tick-ms}))
-                 (let [limit (get group-limits key eff-page-size)
-                       pairs (take limit
+                 (let [pairs (take limit
                                    (map vector
                                         group-entries
                                         (concat (rest group-entries) [nil])))
