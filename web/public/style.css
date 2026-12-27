@@ -693,6 +693,8 @@ input:focus, select:focus, textarea:focus {
   font-size: 1rem;
   line-height: 1;
   flex-shrink: 0;
+  color: var(--primary);
+  border-color: var(--primary);
 }
 
 .key-group-header {

@@ -380,7 +380,7 @@
                                   #js {:name "New entry with food"})
               key-el (.getByText screen "food")]
           (is (= "+" (.-textContent add-btn)))
-          (is (= 4 (.compareDocumentPosition add-btn key-el)))
+          (is (= 4 (.compareDocumentPosition key-el add-btn)))
           (.click fire-event add-btn)
           (is (= "food" @added-key))
           (is (nil? (.queryByText screen "Meal"))))

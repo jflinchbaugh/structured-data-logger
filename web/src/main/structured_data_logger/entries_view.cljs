@@ -359,13 +359,6 @@
              {:class "key-group-header-row"}
              (d/button
               {:type "button"
-               :class "btn btn-secondary btn-small key-group-add-btn"
-               :aria-label (str "New entry with " key)
-               :title (str "New entry with " key)
-               :on-click (fn [] (when on-add-for-key (on-add-for-key key)))}
-              "+")
-             (d/button
-              {:type "button"
                :class "key-group-header"
                :aria-expanded (boolean expanded?)
                :on-click (fn []
@@ -380,7 +373,14 @@
                          chevron-down-symbol
                          chevron-right-symbol))
                (d/span {:class "key-group-name"} key))
-              (d/span {:class "badge"} (str (count group-entries)))))
+              (d/span {:class "badge"} (str (count group-entries))))
+             (d/button
+              {:type "button"
+               :class "btn btn-secondary btn-small key-group-add-btn"
+               :aria-label (str "New entry with " key)
+               :title (str "New entry with " key)
+               :on-click (fn [] (when on-add-for-key (on-add-for-key key)))}
+              "+"))
             (when expanded?
               (let [latest (first group-entries)
                     limit (get group-limits key eff-page-size)
